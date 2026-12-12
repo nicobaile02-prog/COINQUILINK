@@ -47,16 +47,22 @@
 
     const cfg = root.CQL_CLOUD_CONFIG;
     sbClient = root.supabase.createClient(cfg.SUPABASE_URL.trim(), cfg.SUPABASE_ANON_KEY.trim(), {
-      realtime: { params: { eventsPerSecond: 12 } }
+      realtime: { params: { eventsPerSecond: 15 } }
     });
     return sbClient;
   }
 
-  /**
-   * Adapter multiplayer online su Supabase Realtime Broadcast + Presence
-   * + persistenza snapshot su tabella public.game_rooms per riconnessioni sicure.
-   * Compatibile al 100% con l'interfaccia customAdapter di Monopoly, Vita, UNO e Quiz TV.
-   */
+  function getGameInviteUrl(gameType, roomCode) {
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('game', String(gameType || '').toLowerCase());
+      u.searchParams.set('room', String(roomCode || '').trim().toUpperCase());
+      return u.toString();
+    } catch (_) {
+      return `?game=${encodeURIComponent(gameType)}&room=${encodeURIComponent(roomCode)}`;
+    }
+  }
+
   class SupabaseRoomAdapter {
     constructor(gameType = 'game', opts = {}) {
       this.gameType = gameType;
@@ -69,6 +75,7 @@
       this.onMessage = null;
       this.sb = null;
       this._presentPeers = new Set();
+      this._lastLobbySnapshot = null;
     }
 
     async connect(roomCode, isHost, onMessage) {
@@ -110,11 +117,18 @@
       });
 
       ch.on('presence', { event: 'join' }, ({ key }) => {
-        if (key && key !== this.clientId) this._presentPeers.add(key);
+        if (!key || key === this.clientId) return;
+        this._presentPeers.add(key);
+        // Quando arriva un nuovo peer nella stanza, l'Host invia subito il roster aggiornato
+        if (this.isHost && this._lastLobbySnapshot) {
+          setTimeout(() => {
+            this.sendTo(key, this._lastLobbySnapshot);
+          }, 180);
+        }
       });
 
       await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Timeout connessione stanza online')), 10000);
+        const timer = setTimeout(() => reject(new Error('Timeout connessione stanza online')), 12000);
         ch.subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
             clearTimeout(timer);
@@ -129,11 +143,10 @@
 
       this.channel = ch;
 
-      // Registra o recupera la stanza persistente in game_rooms
       if (this.isHost) {
-        this._upsertRoomRecord({ status: 'LOBBY', state_json: {} });
+        await this._upsertRoomRecord({ status: 'LOBBY', state_json: { _phase: 'LOBBY', players: [] } });
       } else {
-        this._tryHydrateRoom();
+        await this._tryHydrateRoom();
       }
     }
 
@@ -163,10 +176,20 @@
           .select('status, state_json')
           .eq('room_code', this.roomCode)
           .maybeSingle();
-        if (data && data.status === 'PLAYING' && data.state_json && Object.keys(data.state_json).length > 0) {
+        if (!data || !data.state_json) return;
+
+        if (data.status === 'LOBBY' && Array.isArray(data.state_json.players) && data.state_json.players.length > 0) {
+          setTimeout(() => {
+            this.onMessage?.({
+              type: 'LOBBY_SYNC',
+              players: data.state_json.players,
+              selectedMap: data.state_json.selectedMap
+            }, 'host');
+          }, 250);
+        } else if (data.status === 'PLAYING' && Object.keys(data.state_json).length > 0 && !data.state_json._phase) {
           setTimeout(() => {
             this.onMessage?.({ type: 'STATE_SYNC', state: data.state_json, events: [] }, 'host');
-          }, 350);
+          }, 300);
         }
       } catch (_) {}
     }
@@ -179,7 +202,20 @@
         payload: { _from: this.clientId, data: payload }
       });
 
-      if (this.isHost && payload && payload.type === 'STATE_SYNC' && payload.state) {
+      if (this.isHost && payload?.type === 'LOBBY_SYNC') {
+        this._lastLobbySnapshot = payload;
+        this._upsertRoomRecord({
+          status: 'LOBBY',
+          state_json: {
+            _phase: 'LOBBY',
+            players: payload.players || [],
+            selectedMap: payload.selectedMap || null
+          }
+        });
+      }
+
+      if (this.isHost && payload?.type === 'STATE_SYNC' && payload.state) {
+        this._lastLobbySnapshot = null;
         this._upsertRoomRecord({
           status: payload.state.status || 'PLAYING',
           state_json: payload.state
@@ -197,6 +233,7 @@
     }
 
     async disconnect() {
+      this._lastLobbySnapshot = null;
       if (this.channel && this.sb) {
         const ch = this.channel;
         this.channel = null;
@@ -210,6 +247,7 @@
   root.CQLCloudCore = {
     isCloudConfigured,
     ensureSupabaseClient,
+    getGameInviteUrl,
     createRoomAdapter(gameType, opts = {}) {
       if (!isCloudConfigured()) return null;
       return new SupabaseRoomAdapter(gameType, opts);

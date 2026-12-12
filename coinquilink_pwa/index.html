@@ -763,7 +763,17 @@ let tmp={
 
 const svLocal=()=>{try{localStorage[KEY]=JSON.stringify(S)}catch(e){toast('Memoria piena: prova Reset Demo nelle Impostazioni')}};
 const sv=()=>{svLocal();window.CQLCloud?.onLocalSave?.();};
+const getOrCreateDeviceProfile=()=>{
+  try{
+    let pid=localStorage.getItem('cql_device_uid');
+    if(!pid){pid='u_'+Math.random().toString(36).slice(2,8);localStorage.setItem('cql_device_uid',pid);}
+    const cur=(typeof me==='function'&&S?.members?.length)?me():null;
+    const nm=(cur?.name&&cur.name!=='Giulia'&&cur.name!=='Tu')?cur.name:(tmp?.o?.name?.trim()||'Giocatore');
+    return {id:pid,name:nm,sp:cur?.sp||tmp?.o?.sp||'capybara',ar:cur?.ar||tmp?.o?.ar||'turbo'};
+  }catch(_){return {id:'u_'+Math.random().toString(36).slice(2,7),name:'Giocatore',sp:'capybara',ar:'turbo'};}
+};
 window.__CQL_GET_STATE=()=>S;
+window.__CQL_GET_MY_PROFILE=getOrCreateDeviceProfile;
 window.__CQL_SAVE_LOCAL_ONLY=svLocal;
 window.__CQL_APPLY_STATE=(incoming)=>{S=incoming;svLocal();if(typeof window.render==='function')window.render();};
 const me=()=>S.members.find(m=>m.id===S.me)||S.members[0];
@@ -3323,68 +3333,76 @@ render();
       tvGame={phase:'lobby',qIdx:0,timeLeft:15,picked:null,scores:{}};
       renderTvOverlay();
     },
-    launchMonopoly3D(roomCode=''){
+    async launchMonopoly3D(roomCode=''){
       if(!window.MonopolyArena){
         toast('Errore: cartella ./monopoly/ non trovata');
         return;
       }
+      await window.CQLCloud?.whenReady?.();
+      const prof=getOrCreateDeviceProfile();
       const u=(typeof me==='function'&&S?.members?.length)?me():null;
       window.MonopolyArena.open({
-        userId: u?.id,
-        userName: u?.name || 'Giocatore',
+        userId: u?.id || prof.id,
+        userName: u?.name || prof.name || 'Giocatore',
         token: u?.sp || 'pinguino',
         colorblind: !!S?.cbMode,
         roomCode: roomCode || undefined,
-        customAdapter: window.CQLCloud?.createRoomAdapter('monopoly', u?.id) || null,
+        customAdapter: window.CQLCloud?.createRoomAdapter('monopoly', u?.id || prof.id) || null,
         onSfx: (n)=>{ if(typeof sfx==='function') sfx(n); }
       });
     },
-    launchLife3D(roomCode=''){
+    async launchLife3D(roomCode=''){
       if(!window.LifeArena){
         toast('Errore: cartella ./life/ non trovata');
         return;
       }
+      await window.CQLCloud?.whenReady?.();
+      const prof=getOrCreateDeviceProfile();
       const u=(typeof me==='function'&&S?.members?.length)?me():null;
       window.LifeArena.open({
-        userId: u?.id,
-        userName: u?.name || 'Giocatore',
+        userId: u?.id || prof.id,
+        userName: u?.name || prof.name || 'Giocatore',
         token: u?.sp || 'rossa',
         colorblind: !!S?.cbMode,
         roomCode: roomCode || undefined,
-        customAdapter: window.CQLCloud?.createRoomAdapter('life', u?.id) || null,
+        customAdapter: window.CQLCloud?.createRoomAdapter('life', u?.id || prof.id) || null,
         onSfx: (n)=>{ if(typeof sfx==='function') sfx(n); }
       });
     },
-    launchUno3D(roomCode=''){
+    async launchUno3D(roomCode=''){
       if(!window.UnoArena){
         toast('Errore: cartella ./uno/ non trovata');
         return;
       }
+      await window.CQLCloud?.whenReady?.();
+      const prof=getOrCreateDeviceProfile();
       const u=(typeof me==='function'&&S?.members?.length)?me():null;
       window.UnoArena.open({
-        userId: u?.id,
-        userName: u?.name || 'Giocatore',
+        userId: u?.id || prof.id,
+        userName: u?.name || prof.name || 'Giocatore',
         token: u?.sp || 'pinguino',
         colorblind: !!S?.cbMode,
         roomCode: roomCode || undefined,
-        customAdapter: window.CQLCloud?.createRoomAdapter('uno', u?.id) || null,
+        customAdapter: window.CQLCloud?.createRoomAdapter('uno', u?.id || prof.id) || null,
         onSfx: (n)=>{ if(typeof sfx==='function') sfx(n); }
       });
     },
-    launchQuizArena(extra={}){
+    async launchQuizArena(extra={}){
       if(!window.QuizArena){
         toast('Errore: cartella ./quiz/ non trovata');
         return;
       }
+      await window.CQLCloud?.whenReady?.();
+      const prof=getOrCreateDeviceProfile();
       const u=(typeof me==='function'&&S?.members?.length)?me():null;
       window.QuizArena.open({
-        userId: u?.id,
-        userName: u?.name || 'Giocatore',
+        userId: u?.id || prof.id,
+        userName: u?.name || prof.name || 'Giocatore',
         token: u?.sp || 'pinguino',
         colorblind: !!S?.cbMode,
         roomCode: extra.roomCode || undefined,
         tvMode: !!extra.tvMode,
-        customAdapter: window.CQLCloud?.createRoomAdapter('quiz', u?.id) || null,
+        customAdapter: window.CQLCloud?.createRoomAdapter('quiz', u?.id || prof.id) || null,
         onSfx: (n)=>{ if(typeof sfx==='function') sfx(n); }
       });
     },
