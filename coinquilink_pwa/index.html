@@ -612,10 +612,10 @@ input:focus,textarea:focus,select:focus{border-color:var(--pr)}
 }
 .sg-pod-row.top{background:rgba(254,240,138,.2);border-color:#FEF08A}
 </style>
-<link rel="stylesheet" href="./monopoly/monopoly-styles.css?v=37">
-<link rel="stylesheet" href="./life/life-styles.css?v=37">
-<link rel="stylesheet" href="./uno/uno-styles.css?v=37">
-<link rel="stylesheet" href="./quiz/quiz-styles.css?v=37">
+<link rel="stylesheet" href="./monopoly/monopoly-styles.css?v=38">
+<link rel="stylesheet" href="./life/life-styles.css?v=38">
+<link rel="stylesheet" href="./uno/uno-styles.css?v=38">
+<link rel="stylesheet" href="./quiz/quiz-styles.css?v=38">
 </head>
 <body>
 <div id="app"></div>
@@ -716,27 +716,16 @@ const IC={
 const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[n]}"/></svg>`;
 const logoSvg=`<svg width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3.5 13.2 15 3.8l11.5 9.4v11.2c0 1.2-1 2.1-2.1 2.1H5.6c-1.2 0-2.1-.9-2.1-2.1V13.2Z" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><circle cx="11.2" cy="15.2" r="1.05" fill="#fff"/><circle cx="18.8" cy="15.2" r="1.05" fill="#fff"/><path d="M10.7 19c1.25 1.35 2.63 2 4.3 2s3.05-.65 4.3-2" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M24.2 4.8 26 2.9M26.2 8.2h2.5M21 2.8V.5" stroke="#B56CFF" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 
-const KEY='coinquilink_pro_v4';
-const LEGACY_KEY='safehouse_pro_v3';
+const KEY='coinquilink_v38_state';
 window.CQL_STORAGE_KEY=KEY;
 window.AR=AR;
+// Pulizia incondizionata di tutte le vecchie chiavi e cache (addio Casa Aurora / vecchie case demo)
 try{
-  if(localStorage.getItem('cql_v37_clean_done')!=='1'){
-    const m0=JSON.parse(localStorage.getItem('coinquilink_cloud_house_v1')||'null');
-    const s0=JSON.parse(localStorage[KEY]||localStorage[LEGACY_KEY]||'null');
-    const isAur=(m0?.name&&String(m0.name).trim().toLowerCase()==='casa aurora')||(s0?.house?.name&&String(s0.house.name).trim().toLowerCase()==='casa aurora');
-    const isDemo=Array.isArray(s0?.members)&&['Luca','Marta','Marco'].every(n=>s0.members.some(m=>m.name===n));
-    if(isAur||isDemo){
-      localStorage.removeItem('coinquilink_cloud_house_v1');
-      localStorage.removeItem(KEY);
-      localStorage.removeItem(LEGACY_KEY);
-    }
-    localStorage.setItem('cql_v37_clean_done','1');
-  }
+  ['coinquilink_pro_v4','safehouse_pro_v3','coinquilink_cloud_house_v1','cql_v37_clean_done'].forEach(k=>localStorage.removeItem(k));
+  if(typeof caches!=='undefined'){caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{});}
 }catch(_){}
 const H=36e5, D=24*H;
 const TARGET_PT=25; /* 25 pt quota a testa => per 4 coinquilini = 100 pt = 100% del Cerchio! */
-const EXTRA_NAMES=['Luca','Marta','Marco','Elena','Paolo','Chiara'];
 
 /* Palette Standard vs Okabe-Ito Accessibile per Daltonici */
 const COL_STD=['#6D4AFF','#0284C7','#DB2777','#D97706','#059669','#7C3AED'];
@@ -754,8 +743,10 @@ function normChore(c,fallbackPt=15){
 
 let S=(()=>{
   try{
-    const raw=localStorage[KEY]||localStorage[LEGACY_KEY];
-    const d=JSON.parse(raw);
+    const raw=localStorage.getItem(KEY);
+    const d=raw?JSON.parse(raw):null;
+    const isBad=d&&(String(d.house?.name||'').trim().toLowerCase()==='casa aurora'||(Array.isArray(d.members)&&['luca','marta','marco'].every(n=>d.members.some(m=>String(m?.name||'').trim().toLowerCase()===n))));
+    if(isBad){localStorage.removeItem(KEY);return {step:0,cbMode:false};}
     if(d&&typeof d.step==='number'){
       if(Array.isArray(d.chores))d.chores=d.chores.map(c=>normChore(c,d.cfg?.basePt||15));
       if(Array.isArray(d.tasks))d.tasks.forEach(t=>{if(!t.icon)t.icon='🧹';if(!t.pts)t.pts=d.cfg?.basePt||15;});
@@ -797,6 +788,7 @@ function cqlAdapter(g,id){const a=window.CQLCloud?.createRoomAdapter(g,id)||null
 window.__CQL_GET_MY_PROFILE=getOrCreateDeviceProfile;
 window.__CQL_SAVE_LOCAL_ONLY=svLocal;
 window.__CQL_APPLY_STATE=(incoming)=>{S=incoming;svLocal();if(typeof window.render==='function')window.render();};
+window.__CQL_RESET_TO_ONBOARDING=()=>{try{localStorage.removeItem(KEY);}catch(_){} tmp.o.hn='';tmp.o.join='';S={step:0,cbMode:!!S?.cbMode};tab='home';sheetOn=false;sheetMode=null;document.getElementById('ov')?.remove();render();};
 const me=()=>S.members.find(m=>m.id===S.me)||S.members[0];
 const mb=id=>S.members.find(m=>m.id===id);
 const frozen=m=>m.stars>=1;
@@ -1738,23 +1730,21 @@ function claimReward(){
   },1650);
 }
 
-function addMemberSim(){
-  if(S.members.length>=6)return toast('Massimo 6 coinquilini per casa!');
-  const usedSp=S.members.map(m=>m.sp);
-  const sp=Object.keys(SP).find(s=>!usedSp.includes(s))||'procione';
-  const usedNm=S.members.map(m=>m.name);
-  const name=EXTRA_NAMES.find(n=>!usedNm.includes(n))||`Coinquilino ${S.members.length+1}`;
-  const ar=AR_KEYS[S.members.length%AR_KEYS.length];
-  S.members.push(mk(name,sp,ar));
-  sv();
-  if(sheetOn&&sheetMode==='settings')openSettings();else render();
-  toast(`${name} (${SP[sp][0]}) è entrato nel Cerchio!`);
-}
-
 const copyTxt=t=>{
-  if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Copiato negli appunti! 📋')).catch(()=>toast(t));
-  else toast(t);
+  if(!t)return;
+  const fallback=()=>{
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=t;ta.style.cssText='position:fixed;opacity:0;left:-9999px';
+      document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+      toast('Copiato negli appunti! 📋');
+    }catch(_){toast(t);}
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>toast('Copiato negli appunti! 📋')).catch(fallback);
+  }else fallback();
 };
+window.copyTxt=copyTxt;
 const inviteLink=()=>{
   const code=window.CQLCloud?.getInviteCode?.()||S?.house?.code||'';
   return code?`${location.origin}${location.pathname}?joinHouse=${code}`:'';
@@ -1823,17 +1813,14 @@ function startNewWeek(){
 function resetAllAppData(){
   try{window.CQLCloud?.detach?.();}catch(_){}
   try{
-    localStorage.removeItem('coinquilink_cloud_house_v1');
-    localStorage.removeItem(KEY);
-    localStorage.removeItem(LEGACY_KEY);
-    localStorage.removeItem('coinquilink_sg_v1');
+    ['coinquilink_v38_cloud','coinquilink_v38_state','coinquilink_cloud_house_v1','coinquilink_pro_v4','safehouse_pro_v3','coinquilink_sg_v1','cql_v37_clean_done'].forEach(k=>localStorage.removeItem(k));
   }catch(_){}
   tmp.o.hn='';
   tmp.o.join='';
   S={step:0,cbMode:false};
   tab='home';
   cls();
-  toast('Dati azzerati');
+  toast('Dati azzerati! Crea o entra in un nuovo Cerchio.');
 }
 
 function openSettings(){
@@ -1876,11 +1863,11 @@ function openSettings(){
     </div>
 
     <div style="display:grid;gap:8px;margin-top:10px">
-      <button class="b" onclick="openManageChores('week')">🧹 Personalizza faccende e punti</button>
-      <button class="b2" style="width:100%" onclick="triggerPwaInstall()">📲 ${isPwaInstalled()?'App già installata ✓':'Installa App su Smartphone'}</button>
-      
+      <button class="b" onclick="cls();window.CQLCloud?.openCloudModal?.()">⭕ Gestisci / Cambia Cerchio Online</button>
+      <button class="b2" style="width:100%" onclick="openManageChores('week')">🧹 Personalizza faccende e punti</button>
       <button class="b2" style="width:100%" onclick="startNewWeek()">🔄 Ruota faccende (Nuova Settimana)</button>
-      <button class="b b-err" onclick="resetAllAppData()">🗑️ Reset completo &amp; Onboarding</button>
+      <button class="b2" style="width:100%" onclick="triggerPwaInstall()">📲 ${isPwaInstalled()?'App già installata ✓':'Installa App su Smartphone'}</button>
+      <button class="b b-err" onclick="resetAllAppData()">🗑️ Esci dal Cerchio &amp; Ricomincia</button>
     </div>
   `,'settings');
 }
@@ -1982,7 +1969,7 @@ function viewOnboarding(){
         <div class="f"><h2>Crea il tuo personaggio</h2><p class="mu">Scegli mascotte e superpotere di casa!</p></div>
         <span class="tag">1 / 3</span>
       </div>
-      <input aria-label="Il tuo nome" placeholder="Come ti chiami? (es. Giulia)" value="${esc(o.name)}" oninput="tmp.o.name=this.value" style="margin-bottom:12px">
+      <input aria-label="Il tuo nome" placeholder="Come ti chiami?" value="${esc(o.name)}" oninput="tmp.o.name=this.value" style="margin-bottom:12px">
       <div class="c lav r" style="margin:8px 0 12px">
         ${av(o.sp,76)}
         <div class="f">
@@ -2037,37 +2024,40 @@ function viewOnboarding(){
           </div>
           <div class="g2" style="margin-top:10px">
             <button class="b2" onclick="S.step=0;render()">← Indietro</button>
-            <button class="b" onclick="createHouseFlow()">Crea e invita →</button>
+            <button class="b" id="btnCreateCircle" onclick="createHouseFlow()">✨ Crea Cerchio →</button>
           </div>`
         :`<div class="c lav">
             <b>Entra nel Cerchio di una casa</b>
-            <p class="mu sm" style="margin:4px 0 10px">Incolla il <b>codice casa</b> o il <b>link d'invito</b> ricevuto dai tuoi coinquilini.</p>
-            <input placeholder="Codice casa o link invito" value="${esc(o.join)}" oninput="tmp.o.join=this.value">
+            <p class="mu sm" style="margin:4px 0 10px">Incolla il <b>codice a 6 lettere</b> o il <b>link d'invito</b> ricevuto dai tuoi coinquilini.</p>
+            <input placeholder="Es. KPMWQZ oppure incolla il link" value="${esc(o.join)}" oninput="tmp.o.join=this.value">
           </div>
           <div class="g2" style="margin-top:12px">
             <button class="b2" onclick="S.step=0;render()">← Indietro</button>
-            <button class="b" onclick="joinHouseFlow()">Unisciti ora →</button>
+            <button class="b" id="btnJoinCircle" onclick="joinHouseFlow()">🚀 Unisciti ora →</button>
           </div>`
       }`;
   }else{
     body=`
       <div class="r" style="margin-bottom:8px">
-        <div class="f"><h2>Invita i coinquilini</h2><p class="mu">Condividi codice o link per formare il Cerchio</p></div>
+        <div class="f"><h2>Cerchio creato! 🎉</h2><p class="mu">Condividi codice o link per far entrare i coinquilini</p></div>
         <span class="tag">3 / 3</span>
       </div>
       <div class="c lav" style="text-align:center">
-        <div class="mu sm">CODICE INVITO CASA</div>
-        <div style="font-size:30px;font-weight:800;color:var(--pr);letter-spacing:.06em;margin:4px 0">${esc(S.house.code)}</div>
+        <div class="mu sm">CODICE INVITO DEL CERCHIO</div>
+        <div style="font-size:32px;font-weight:800;color:var(--pr);letter-spacing:.08em;margin:4px 0">${esc(S.house.code)}</div>
         <div class="mu sm" style="word-break:break-all;margin-bottom:10px">${esc(inviteLink())}</div>
         <div class="g2">
           <button class="b2 b-sm" style="width:100%" onclick="copyHouseInvite(false)">${ic('copy',15)} Copia codice</button>
           <button class="b2 b-sm" style="width:100%" onclick="copyHouseInvite(true)">${ic('copy',15)} Copia link</button>
         </div>
       </div>
-      <h3>Nel Cerchio (${S.members.length}/6)</h3>
+      <div class="r" style="margin:12px 0 6px">
+        <h3 class="f" style="margin:0">Nel Cerchio (${S.members.length}/6)</h3>
+        <button class="b2 b-xs" onclick="window.CQLCloud?.pullHouseNow?.(true).then(()=>toast('Elenco aggiornato'))">🔄 Aggiorna</button>
+      </div>
       ${S.members.map(m=>`<div class="c r" style="margin:6px 0;padding:10px 12px">${av(m.sp,42)}<div class="f"><b>${esc(m.name)}</b><div class="mu sm">${AR[m.ar].emoji} ${AR[m.ar].name}</div></div></div>`).join('')}
-      <p class="mu sm" style="text-align:center;margin:8px 0 10px">I coinquilini appariranno qui in tempo reale appena aprono il link. Puoi avviare subito e invitarli anche dopo!</p>
-      <button class="b" onclick="if(!S.tasks||!S.tasks.length)rotTasks();S.step=3;sv();sfx('unlock');conf(25);render()">🚀 Entra nella Casa!</button>`;
+      <p class="mu sm" style="text-align:center;margin:8px 0 10px">I coinquilini appariranno qui automaticamente appena entrano col codice o col link. Puoi entrare subito e invitarli anche dopo!</p>
+      <button class="b" onclick="if(!S.tasks||!S.tasks.length)rotTasks();S.step=3;svLocal();sfx('unlock');conf(25);render()">🚀 Entra nel Cerchio!</button>`;
   }
   return `<div class="hd">
     <span class="brand">${logoSvg}Coinquilink</span>
@@ -2085,29 +2075,64 @@ function genRealCode6(){
   for(let i=0;i<6;i++)out+=chars[Math.floor(Math.random()*chars.length)];
   return out;
 }
+let _circleBusy=false;
 async function createHouseFlow(){
+  if(_circleBusy)return;
   const o=tmp.o;
   const prof=getOrCreateDeviceProfile();
-  const nm=(o.name||'').trim()||prof.name||'Tu';
-  prof.name=nm; prof.sp=o.sp; prof.ar=o.ar;
-  try{localStorage.setItem('cql_device_profile',JSON.stringify(prof));}catch(_){}
-  const prev=S;
-  window.CQLCloud?.detach?.();
-  const g=mk(nm,o.sp,o.ar);
-  g.id=prof.id;
-  const keepCb=!!S.cbMode;
-  const code6=genRealCode6();
-  S={step:2,members:[g],me:g.id,cbMode:keepCb};
-  initHouse((o.hn||'').trim()||('Casa di '+nm),(o.rw||'').trim()||'Pizza del venerdì',o.rwIc||'🍕',o.chores,code6);
-  rotTasks();
-  toast('☁️ Creazione casa online su Supabase…');
-  const created=await window.CQLCloud?.createHouseFromOnboarding(code6);
-  if(!created){S=prev;svLocal();render();return;}
-  S.house.code=created.invite_code;svLocal();
-  toast(`✅ Casa online pronta! Codice: ${created.invite_code}`);
-  render();
+  const nm=(o.name||'').trim()||(prof.hasCustomName?prof.name:'');
+  if(!nm)return toast('Torna indietro e scrivi il tuo nome!');
+  const houseName=(o.hn||'').trim()||('Casa di '+nm);
+  if(houseName.toLowerCase()==='casa aurora')return toast('Scegli un nome vero per il tuo Cerchio!');
+
+  _circleBusy=true;
+  const btn=document.getElementById('btnCreateCircle');
+  if(btn){btn.disabled=true;btn.textContent='⏳ Creazione Cerchio…';}
+
+  try{
+    prof.name=nm; prof.hasCustomName=true; prof.sp=o.sp; prof.ar=o.ar;
+    try{localStorage.setItem('cql_device_profile',JSON.stringify(prof));}catch(_){}
+    window.CQLCloud?.detach?.();
+
+    const g=mk(nm,o.sp,o.ar);
+    g.id=prof.id;
+    const keepCb=!!S.cbMode;
+    const code6=genRealCode6();
+    S={step:2,members:[g],me:g.id,cbMode:keepCb};
+    initHouse(houseName,(o.rw||'').trim()||'Pizza del venerdì',o.rwIc||'🍕',o.chores,code6);
+    rotTasks();
+
+    toast('☁️ Salvataggio Cerchio online su Supabase…');
+    if(!window.CQLCloud?.createHouseFromOnboarding){
+      S={step:1,cbMode:keepCb};
+      render();
+      return toast('❌ Modulo cloud non caricato: ricarica la pagina');
+    }
+    const created=await window.CQLCloud.createHouseFromOnboarding(code6);
+    if(!created){
+      // Resta su Step 1 con i dati inseriti — MAI tornare a una casa vecchia!
+      S={step:1,cbMode:keepCb};
+      render();
+      return;
+    }
+    S.house.code=created.invite_code;
+    S.step=2;
+    svLocal();
+    sfx('unlock');
+    toast(`✅ Cerchio creato! Codice: ${created.invite_code}`);
+    render();
+  }catch(err){
+    console.error('[createHouseFlow]',err);
+    S={step:1,cbMode:!!S?.cbMode};
+    render();
+    toast('❌ Errore creazione Cerchio: '+(err?.message||err));
+  }finally{
+    _circleBusy=false;
+  }
 }
+
 async function joinHouseFlow(){
+  if(_circleBusy)return;
   const raw=(tmp.o.join||'').trim();
   let extracted=raw;
   try{
@@ -2117,24 +2142,34 @@ async function joinHouseFlow(){
       extracted=sp.get('joinHouse')||sp.get('invite')||sp.get('code')||raw;
     }
   }catch(_){}
-  const code=String(extracted||'').trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');
-  if(!code||code.length<4)return toast('Inserisci un codice casa a 6 caratteri (es. KPMWQZ)');
+  const code=String(extracted||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!code||code.length<4)return toast('Inserisci un codice Cerchio valido (6 lettere)');
   const o=tmp.o;
   const prof=getOrCreateDeviceProfile();
   const nm=(o.name||'').trim()||(prof.hasCustomName?prof.name:'');
-  if(!nm)return toast('Scrivi prima il tuo nome');
-  prof.name=nm; prof.sp=o.sp; prof.ar=o.ar;
-  try{localStorage.setItem('cql_device_profile',JSON.stringify(prof));}catch(_){}
-  toast('☁️ Ricerca casa '+code+' su Supabase…');
-  if(window.CQLCloud?.joinCloudHouse){
-    const ok=await window.CQLCloud.joinCloudHouse(code, prof);
-    if(ok){
-      sfx('unlock');conf(25);render();
+  if(!nm)return toast('Torna indietro e scrivi il tuo nome!');
+
+  _circleBusy=true;
+  const btn=document.getElementById('btnJoinCircle');
+  if(btn){btn.disabled=true;btn.textContent='⏳ Ricerca…';}
+
+  try{
+    prof.name=nm; prof.hasCustomName=true; prof.sp=o.sp; prof.ar=o.ar;
+    try{localStorage.setItem('cql_device_profile',JSON.stringify(prof));}catch(_){}
+    toast('☁️ Ricerca Cerchio '+code+'…');
+    if(window.CQLCloud?.joinCloudHouse){
+      const ok=await window.CQLCloud.joinCloudHouse(code, prof);
+      if(ok){
+        sfx('unlock');conf(25);render();
+      }
       return;
     }
-    return;
+    toast('❌ Cloud non attivo: controlla la connessione');
+  }finally{
+    _circleBusy=false;
+    const b2=document.getElementById('btnJoinCircle');
+    if(b2){b2.disabled=false;b2.textContent='🚀 Unisciti ora →';}
   }
-  toast('❌ Cloud non attivo: controlla la connessione');
 }
 
 
@@ -3577,31 +3612,32 @@ render();
   window.render();
 })();
 </script>
-<script src="./core/cloud-config.js?v=37"></script>
-<script src="./core/realtime-room-adapter.js?v=37"></script>
-<script src="./core/cloud-sync.js?v=37"></script>
-<script src="./monopoly/board-data.js?v=37"></script>
-<script src="./monopoly/rules-engine.js?v=37"></script>
-<script src="./monopoly/net-sync.js?v=37"></script>
-<script src="./monopoly/scene-3d.js?v=37"></script>
-<script src="./monopoly/monopoly-ui.js?v=37"></script>
-<script src="./monopoly/index.js?v=37"></script>
-<script src="./life/life-data.js?v=37"></script>
-<script src="./life/life-engine.js?v=37"></script>
-<script src="./life/life-net-sync.js?v=37"></script>
-<script src="./life/life-scene-3d.js?v=37"></script>
-<script src="./life/life-ui.js?v=37"></script>
-<script src="./life/index.js?v=37"></script>
-<script src="./uno/uno-data.js?v=37"></script>
-<script src="./uno/uno-engine.js?v=37"></script>
-<script src="./uno/uno-net-sync.js?v=37"></script>
-<script src="./uno/uno-scene-3d.js?v=37"></script>
-<script src="./uno/uno-ui.js?v=37"></script>
-<script src="./uno/index.js?v=37"></script>
-<script src="./quiz/quiz-data.js?v=37"></script>
-<script src="./quiz/quiz-engine.js?v=37"></script>
-<script src="./quiz/quiz-net-sync.js?v=37"></script>
-<script src="./quiz/quiz-ui.js?v=37"></script>
-<script src="./quiz/index.js?v=37"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="./core/cloud-config.js?v=38"></script>
+<script src="./core/realtime-room-adapter.js?v=38"></script>
+<script src="./core/cloud-sync.js?v=38"></script>
+<script src="./monopoly/board-data.js?v=38"></script>
+<script src="./monopoly/rules-engine.js?v=38"></script>
+<script src="./monopoly/net-sync.js?v=38"></script>
+<script src="./monopoly/scene-3d.js?v=38"></script>
+<script src="./monopoly/monopoly-ui.js?v=38"></script>
+<script src="./monopoly/index.js?v=38"></script>
+<script src="./life/life-data.js?v=38"></script>
+<script src="./life/life-engine.js?v=38"></script>
+<script src="./life/life-net-sync.js?v=38"></script>
+<script src="./life/life-scene-3d.js?v=38"></script>
+<script src="./life/life-ui.js?v=38"></script>
+<script src="./life/index.js?v=38"></script>
+<script src="./uno/uno-data.js?v=38"></script>
+<script src="./uno/uno-engine.js?v=38"></script>
+<script src="./uno/uno-net-sync.js?v=38"></script>
+<script src="./uno/uno-scene-3d.js?v=38"></script>
+<script src="./uno/uno-ui.js?v=38"></script>
+<script src="./uno/index.js?v=38"></script>
+<script src="./quiz/quiz-data.js?v=38"></script>
+<script src="./quiz/quiz-engine.js?v=38"></script>
+<script src="./quiz/quiz-net-sync.js?v=38"></script>
+<script src="./quiz/quiz-ui.js?v=38"></script>
+<script src="./quiz/index.js?v=38"></script>
 </body>
 </html>

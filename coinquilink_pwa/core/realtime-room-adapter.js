@@ -1,7 +1,8 @@
 (function (root) {
   const SUPABASE_CDNS = [
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
-    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js'
   ];
 
   let sbLoadPromise = null;
@@ -54,6 +55,11 @@
 
     const cfg = root.CQL_CLOUD_CONFIG;
     sbClient = root.supabase.createClient(cfg.SUPABASE_URL.trim(), cfg.SUPABASE_ANON_KEY.trim(), {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false
+      },
       realtime: { params: { eventsPerSecond: 20 } }
     });
     return sbClient;
