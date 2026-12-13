@@ -352,7 +352,7 @@
       this.isHost = true;
 
       if (this.customAdapter) {
-        await this.customAdapter.connect(this.roomCode, true, msg => this.onMessage(msg));
+        await this.customAdapter.connect(this.roomCode, true, (msg, fromPeer) => this.onMessage(msg, fromPeer));
         this.onStatus?.('connected', this.roomCode);
         return this.roomCode;
       }
@@ -398,7 +398,7 @@
       this.isHost = false;
 
       if (this.customAdapter) {
-        await this.customAdapter.connect(this.roomCode, false, msg => this.onMessage(msg));
+        await this.customAdapter.connect(this.roomCode, false, (msg, fromPeer) => this.onMessage(msg, fromPeer));
         this.onStatus?.('connected', this.roomCode);
         return this.roomCode;
       }

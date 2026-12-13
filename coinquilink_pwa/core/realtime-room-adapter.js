@@ -54,7 +54,7 @@
 
   function getGameInviteUrl(gameType, roomCode) {
     try {
-      const u = new URL(window.location.href);
+      const u = new URL(window.location.origin + window.location.pathname);
       u.searchParams.set('game', String(gameType || '').toLowerCase());
       u.searchParams.set('room', String(roomCode || '').trim().toUpperCase());
       return u.toString();
@@ -76,6 +76,7 @@
       this.sb = null;
       this._presentPeers = new Set();
       this._lastLobbySnapshot = null;
+      this._lastStateSnapshot = null;
     }
 
     async connect(roomCode, isHost, onMessage) {
@@ -119,11 +120,11 @@
       ch.on('presence', { event: 'join' }, ({ key }) => {
         if (!key || key === this.clientId) return;
         this._presentPeers.add(key);
-        // Quando arriva un nuovo peer nella stanza, l'Host invia subito il roster aggiornato
-        if (this.isHost && this._lastLobbySnapshot) {
+        if (this.isHost) {
           setTimeout(() => {
-            this.sendTo(key, this._lastLobbySnapshot);
-          }, 180);
+            if (this._lastLobbySnapshot) this.sendTo(key, this._lastLobbySnapshot);
+            else if (this._lastStateSnapshot && this.gameType !== 'uno') this.sendTo(key, this._lastStateSnapshot);
+          }, 220);
         }
       });
 
@@ -144,7 +145,7 @@
       this.channel = ch;
 
       if (this.isHost) {
-        await this._upsertRoomRecord({ status: 'LOBBY', state_json: { _phase: 'LOBBY', players: [] } });
+        this._upsertRoomRecord({ status: 'LOBBY', state_json: { _phase: 'LOBBY', players: [] } });
       } else {
         await this._tryHydrateRoom();
       }
@@ -185,11 +186,11 @@
               players: data.state_json.players,
               selectedMap: data.state_json.selectedMap
             }, 'host');
-          }, 250);
-        } else if (data.status === 'PLAYING' && Object.keys(data.state_json).length > 0 && !data.state_json._phase) {
+          }, 220);
+        } else if (data.status === 'PLAYING' && this.gameType !== 'uno' && Object.keys(data.state_json).length > 0 && !data.state_json._phase) {
           setTimeout(() => {
             this.onMessage?.({ type: 'STATE_SYNC', state: data.state_json, events: [] }, 'host');
-          }, 300);
+          }, 260);
         }
       } catch (_) {}
     }
@@ -216,6 +217,7 @@
 
       if (this.isHost && payload?.type === 'STATE_SYNC' && payload.state) {
         this._lastLobbySnapshot = null;
+        this._lastStateSnapshot = payload;
         this._upsertRoomRecord({
           status: payload.state.status || 'PLAYING',
           state_json: payload.state
@@ -234,6 +236,7 @@
 
     async disconnect() {
       this._lastLobbySnapshot = null;
+      this._lastStateSnapshot = null;
       if (this.channel && this.sb) {
         const ch = this.channel;
         this.channel = null;

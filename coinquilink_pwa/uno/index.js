@@ -130,6 +130,7 @@
         this.lobby.roomCode = code;
         this.lobby.isHost = true;
         this.lobby.players = [{ id: this.localId, name: this.lobby.myName, token: this.lobby.myToken, isHost: true }];
+        this.net.broadcast({ type: 'LOBBY_SYNC', players: this.lobby.players });
         this.render();
       } catch (e) {
         this.lobby.error = e.message || 'Impossibile creare la stanza';
@@ -151,11 +152,14 @@
           player: { id: this.localId, name: this.lobby.myName, token: this.lobby.myToken, isHost: false }
         };
         this.net.broadcast(helloPayload);
-        setTimeout(() => {
-          if (!this.lobby.isHost && this.lobby.roomCode === clean && this.lobby.players.length === 0) {
-            this.net.broadcast(helloPayload);
-          }
-        }, 900);
+        let tries = 0;
+        const retryHello = () => {
+          tries++;
+          if (tries > 5 || this.lobby.isHost || this.lobby.roomCode !== clean || this.lobby.players.length > 0) return;
+          this.net.broadcast(helloPayload);
+          setTimeout(retryHello, 1200);
+        };
+        setTimeout(retryHello, 900);
         this.render();
       } catch (e) {
         this.lobby.error = e.message || 'Stanza non trovata';

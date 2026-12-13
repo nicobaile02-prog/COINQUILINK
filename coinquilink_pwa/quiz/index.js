@@ -313,10 +313,20 @@
         await this.net.joinRoom(clean);
         this.ctx.roomCode = clean;
         this.ctx.connected = true;
-        this.net.broadcast({
+        const qHello = {
           type: 'PLAYER_HELLO',
           player: { id: this.localId, name: this.ctx.myName, token: this.ctx.myToken }
-        });
+        };
+        this.net.broadcast(qHello);
+        let qTries = 0;
+        const retryQHello = () => {
+          qTries++;
+          if (qTries > 5 || this.ctx.role !== 'phone' || this.ctx.roomCode !== clean) return;
+          if ((this.engine.state?.players || []).some(p => p.id === this.localId)) return;
+          this.net.broadcast(qHello);
+          setTimeout(retryQHello, 1200);
+        };
+        setTimeout(retryQHello, 900);
         vibrate(35);
         this.audio.playJoin();
         this.render();
