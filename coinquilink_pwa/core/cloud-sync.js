@@ -519,12 +519,12 @@
     badgeEl.classList.remove('online', 'ready');
     if (cloudMeta?.inviteCode && configured) {
       badgeEl.classList.add('online');
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ ${cloudMeta.inviteCode}</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ ${cloudMeta.inviteCode} · v34</span>`;
     } else if (configured) {
       badgeEl.classList.add('ready');
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Cloud</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Cloud · v34</span>`;
     } else {
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Setup</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Setup · v34</span>`;
     }
   }
 

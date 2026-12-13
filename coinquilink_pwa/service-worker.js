@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coinquilink-pwa-v33';
+const CACHE_NAME = 'coinquilink-pwa-v34';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req, { cache: 'no-cache' })
         .then((res) => {
-          if (res && res.status === 200) {
+          if (res && res.status === 200 && !url.pathname.endsWith('diagnostica.html')) {
             const copy = res.clone();
             const cacheKey = req.mode === 'navigate' ? './index.html' : req;
             caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy));
