@@ -16,7 +16,7 @@
         myName: opts.userName || 'Giocatore',
         myToken: normalizeCarToken(opts.token),
         selectedMap: normalizeMapId(opts.mapId),
-        vsAI: !opts.roomCode,
+        vsAI: false,
         aiCount: 2,
         roomCode: null,
         pendingJoinCode: opts.roomCode || '',
@@ -97,6 +97,7 @@
       this.lobby.error = '';
       this.ui.showToast('Creazione stanza…');
       try {
+        this.lobby.vsAI = false;
         const code = await this.net.createRoom();
         this.lobby.roomCode = code;
         this.lobby.isHost = true;
@@ -126,11 +127,11 @@
         let tries = 0;
         const retryHello = () => {
           tries++;
-          if (tries > 7 || this.lobby.isHost || this.lobby.roomCode !== clean || this.lobby.players.some(p => p.id === this.localId)) return;
+          if (tries > 8 || this.lobby.isHost || this.lobby.roomCode !== clean || this.lobby.players.some(p => p.id === this.localId)) return;
           this.net.broadcast(helloPayload);
-          setTimeout(retryHello, Math.min(8000, 600 * 2 ** tries));
+          setTimeout(retryHello, 1000);
         };
-        setTimeout(retryHello, 900);
+        setTimeout(retryHello, 1000);
         this.render();
       } catch (e) {
         this.lobby.error = e.message || 'Stanza non trovata';
@@ -174,6 +175,7 @@
         if (idx >= 0) this.lobby.players[idx] = entry;
         else if (this.lobby.players.length < 6) this.lobby.players.push(entry);
         this.net.broadcast({ type: 'LOBBY_SYNC', players: this.lobby.players, selectedMap: this.lobby.selectedMap });
+        if (this.engine.state.status !== 'LOBBY') { const s = this.engine._snapshot(); this.net.broadcast({ type: 'STATE_SYNC', state: s.state, events: [] }); }
         this.render();
         return;
       }

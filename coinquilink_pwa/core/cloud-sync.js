@@ -1,5 +1,29 @@
 (function (root) {
   const HOUSE_META_KEY = 'coinquilink_cloud_house_v1';
+  const V37_CLEAN_FLAG = 'cql_v37_clean_done';
+
+  function getStorageKey() {
+    return root.CQL_STORAGE_KEY || 'coinquilink_pro_v4';
+  }
+
+  function purgeLegacyAuroraOnce() {
+    try {
+      if (localStorage.getItem(V37_CLEAN_FLAG) === '1') return;
+      const meta = JSON.parse(localStorage.getItem(HOUSE_META_KEY) || 'null');
+      const rawS = localStorage.getItem(getStorageKey());
+      const st = rawS ? JSON.parse(rawS) : null;
+      const isAuroraMeta = meta?.name && String(meta.name).trim().toLowerCase() === 'casa aurora';
+      const isAuroraState = st?.house?.name && String(st.house.name).trim().toLowerCase() === 'casa aurora';
+      const isDemoMembers = Array.isArray(st?.members) && ['Luca', 'Marta', 'Marco'].every(n => st.members.some(m => m.name === n));
+      if (isAuroraMeta || isAuroraState || isDemoMembers) {
+        localStorage.removeItem(HOUSE_META_KEY);
+        localStorage.removeItem(getStorageKey());
+        localStorage.removeItem('safehouse_pro_v3');
+      }
+      localStorage.setItem(V37_CLEAN_FLAG, '1');
+    } catch (_) {}
+  }
+  purgeLegacyAuroraOnce();
 
   let cloudMeta = (() => {
     try { return JSON.parse(localStorage.getItem(HOUSE_META_KEY) || 'null'); } catch (_) { return null; }
@@ -7,11 +31,21 @@
 
   let sb = null;
   let houseChannel = null;
+  let pollTimer = null;
   let applyingRemote = false;
   let saveDebounce = null;
   let lastSyncedVersion = 0;
   let readyResolve = null;
   const readyPromise = new Promise((res) => { readyResolve = res; });
+
+  function showError(text) {
+    console.error('[CQL-HOUSE]', text);
+    const el = document.body.appendChild(document.createElement('div'));
+    el.textContent = '❌ ' + text + ' (tocca per chiudere)';
+    el.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(56px + env(safe-area-inset-top));z-index:99999;padding:12px;border-radius:12px;background:#b91c1c;color:#fff;font:700 14px system-ui';
+    el.onclick = () => el.remove();
+    setTimeout(() => { try { el.remove(); } catch (_) {} }, 7000);
+  }
 
   function genInviteCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -133,13 +167,13 @@
   const isList = (a) => Array.isArray(a) && a.every(x => x && x.id != null);
 
   function merge(b, l, r) {
-    if (same(l, b) || l === undefined && b === undefined) return r;
+    if (same(l, b) || (l === undefined && b === undefined)) return r;
     if (same(r, b)) return l;
     if (isList(l) && isList(r)) {
       const find = (a, id) => Array.isArray(a) ? a.find(x => x && x.id === id) : undefined;
       return [...new Set([...r, ...l].map(x => x.id))].map(id => {
         const bx = find(b, id), lx = find(l, id), rx = find(r, id);
-        if (bx && (!lx || !rx)) return null; // rimosso da una delle parti
+        if (bx && (!lx || !rx)) return null;
         return !lx ? rx : !rx ? lx : merge(bx, lx, rx);
       }).filter(Boolean);
     }
@@ -154,20 +188,61 @@
     return l;
   }
 
-  // Rilegge la riga e scrive solo se la versione non è cambiata nel frattempo
+  async function doHouseUpdate(houseId, payload, expectedVersion) {
+    let q = sb.from('houses').update(payload).eq('id', houseId);
+    if (typeof expectedVersion === 'number') q = q.eq('version', expectedVersion);
+    let res = await q.select();
+    if (res.error && /updated_at/i.test(res.error.message || '')) {
+      const slim = { ...payload };
+      delete slim.updated_at;
+      let q2 = sb.from('houses').update(slim).eq('id', houseId);
+      if (typeof expectedVersion === 'number') q2 = q2.eq('version', expectedVersion);
+      res = await q2.select();
+    }
+    return res;
+  }
+
+  // Rilegge la riga e scrive con CAS + fallback finale sicuro
   async function casUpdate(houseId, mutate) {
+    let lastRow = null;
     for (let i = 0; i < 6; i++) {
       const { data: row, error } = await sb.from('houses').select('*').eq('id', houseId).maybeSingle();
       if (error || !row) throw new Error(error?.message || 'Casa non trovata');
+      lastRow = row;
       const next = mutate(clone(row.state_json || {}));
-      const { data, error: e2 } = await sb.from('houses')
-        .update({ name: next.house?.name || row.name, state_json: next, version: (row.version || 0) + 1, updated_at: new Date().toISOString() })
-        .eq('id', houseId).eq('version', row.version).select();
+      const payload = {
+        name: next.house?.name || row.name,
+        state_json: next,
+        version: (Number(row.version) || 0) + 1,
+        updated_at: new Date().toISOString()
+      };
+      const { data, error: e2 } = await doHouseUpdate(houseId, payload, typeof row.version === 'number' ? row.version : undefined);
       if (e2) throw new Error(e2.message);
       if (data?.length) return data[0];
-      await new Promise(res => setTimeout(res, 100 + Math.random() * 300));
+      await new Promise(res => setTimeout(res, 100 + Math.random() * 250));
+    }
+    if (lastRow) {
+      const next = mutate(clone(lastRow.state_json || {}));
+      const payload = {
+        name: next.house?.name || lastRow.name,
+        state_json: next,
+        version: (Number(lastRow.version) || 0) + 1
+      };
+      const { data, error: e3 } = await doHouseUpdate(houseId, payload, undefined);
+      if (!e3 && data?.length) return data[0];
     }
     throw new Error('Troppi aggiornamenti simultanei, riprova');
+  }
+
+  function broadcastHouseRow(row) {
+    if (!houseChannel || !row) return;
+    try {
+      houseChannel.send({
+        type: 'broadcast',
+        event: 'house_sync',
+        payload: { row }
+      });
+    } catch (_) {}
   }
 
   function pushStateNow() {
@@ -179,17 +254,20 @@
       if (base && same(local, base)) return;
       const row = await casUpdate(id, remote => base ? merge(base, local, remote) : local);
       if (cloudMeta?.houseId !== id) return;
-      // modifiche fatte durante il salvataggio restano sopra al risultato
       applyRemoteHouseRow(row, { force: true, since: local });
+      broadcastHouseRow(row);
       syncMembersTable(root.__CQL_GET_STATE());
-    }).catch(e => { console.warn('[CQLCloud] push:', e.message); root.toast?.('⚠️ Sync casa non riuscita: ' + e.message); });
+    }).catch(e => {
+      console.warn('[CQLCloud] push:', e.message);
+      root.toast?.('⚠️ Sync casa: ' + e.message);
+    });
     return pushQueue;
   }
 
   function onLocalSave() {
     if (!sb || !cloudMeta?.houseId || applyingRemote) return;
     clearTimeout(saveDebounce);
-    saveDebounce = setTimeout(() => { pushStateNow(); }, 350);
+    saveDebounce = setTimeout(() => { pushStateNow(); }, 300);
   }
 
   function ensureLocalMemberInHouse(incoming, overrideProf = null) {
@@ -200,13 +278,12 @@
       sp: 'capybara',
       ar: 'turbo'
     };
+    const allSp = ['capybara', 'pinguino', 'gatto', 'shiba_inu', 'axolotl', 'procione'];
+    const validSp = allSp.includes(myProfile.sp) ? myProfile.sp : 'capybara';
     let existing = incoming.members.find(m => m.id === myProfile.id);
     if (!existing) {
       const used = new Set(incoming.members.map(m => m.sp));
-      const allSp = ['gatto', 'cane', 'rana', 'volpe', 'pinguino', 'panda', 'capybara', 'axolotl', 'shiba_inu'];
-      const chosenSp = !used.has(myProfile.sp)
-        ? myProfile.sp
-        : (allSp.find(s => !used.has(s)) || myProfile.sp);
+      const chosenSp = !used.has(validSp) ? validSp : (allSp.find(s => !used.has(s)) || validSp);
       existing = {
         id: myProfile.id,
         name: myProfile.name || 'Coinquilino',
@@ -221,11 +298,13 @@
         inf: [],
         debt: 0,
         selfAt: 0,
+        paciereAt: 0,
+        duel: false,
+        mic: { d: '', n: 0, w: 0 },
         coins: 200
       };
       incoming.members.push(existing);
 
-      // Riassegna equamente le faccende 'todo' ancora non fatte così anche il nuovo coinquilino ha le sue!
       if (Array.isArray(incoming.tasks) && incoming.tasks.length > 0) {
         const todoTasks = incoming.tasks.filter(t => t.st === 'todo');
         const share = Math.max(1, Math.floor(todoTasks.length / incoming.members.length));
@@ -235,7 +314,7 @@
       }
     } else if (overrideProf?.name) {
       existing.name = overrideProf.name;
-      if (overrideProf.sp) existing.sp = overrideProf.sp;
+      if (allSp.includes(overrideProf.sp)) existing.sp = overrideProf.sp;
       if (overrideProf.ar) existing.ar = overrideProf.ar;
     }
 
@@ -253,12 +332,40 @@
     const incoming = from && cur.members ? merge(from, shared(cur), clone(row.state_json)) : clone(row.state_json);
     base = clone(row.state_json);
     if (incoming.house) incoming.house.code = row.invite_code;
-    incoming.me = cur.me || root.__CQL_GET_MY_PROFILE?.().id; // l'identità locale non cambia mai da remoto
+    incoming.me = cur.me || root.__CQL_GET_MY_PROFILE?.().id;
     incoming.step = cur.step === 2 ? 2 : 3;
     applyingRemote = true;
     try { root.__CQL_APPLY_STATE?.(incoming); } finally { applyingRemote = false; }
     if (!same(shared(incoming), base)) onLocalSave();
     return true;
+  }
+
+  async function pullHouseNow() {
+    if (!sb || !cloudMeta?.houseId) return;
+    try {
+      const { data, error } = await sb
+        .from('houses')
+        .select('*')
+        .eq('id', cloudMeta.houseId)
+        .maybeSingle();
+      if (!error && data && (!lastSyncedVersion || (data.version || 0) > lastSyncedVersion)) {
+        applyRemoteHouseRow(data);
+      }
+    } catch (_) {}
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(() => {
+      if (!document.hidden && cloudMeta?.houseId) pullHouseNow();
+    }, 4000);
   }
 
   async function subscribeToHouse(houseId) {
@@ -269,7 +376,9 @@
     }
 
     houseChannel = sb
-      .channel('cql-house-' + houseId)
+      .channel('cql-house-' + houseId, {
+        config: { broadcast: { self: false, ack: false } }
+      })
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
@@ -278,7 +387,12 @@
       }, (payload) => {
         if (payload?.new) applyRemoteHouseRow(payload.new);
       })
+      .on('broadcast', { event: 'house_sync' }, ({ payload }) => {
+        if (payload?.row) applyRemoteHouseRow(payload.row);
+      })
       .subscribe();
+
+    startPolling();
   }
 
   async function _insertCloudHouseFromState(openModalAfter = true, preferredCode = null) {
@@ -297,43 +411,59 @@
       root.__CQL_ROT_TASKS?.();
     }
 
-    const code = (preferredCode && /^[A-Z0-9]{6}$/.test(preferredCode)) ? preferredCode : genInviteCode();
-    if (S.house && typeof S.house === 'object') {
-      S.house.code = code;
-      try { root.__CQL_SAVE_LOCAL_ONLY?.(); } catch (_) {}
+    let code = (preferredCode && /^[A-Z0-9]{6}$/.test(preferredCode)) ? preferredCode : genInviteCode();
+    let data = null;
+    let error = null;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (S.house && typeof S.house === 'object') {
+        S.house.code = code;
+        try { root.__CQL_SAVE_LOCAL_ONLY?.(); } catch (_) {}
+      }
+      const sharedState = JSON.parse(JSON.stringify(S));
+      delete sharedState.me;
+      delete sharedState.step;
+
+      const res = await sb
+        .from('houses')
+        .insert({
+          invite_code: code,
+          name: S.house?.name || 'La nostra Casa',
+          state_json: sharedState,
+          version: 1
+        })
+        .select()
+        .single();
+
+      data = res.data;
+      error = res.error;
+      if (!error && data) break;
+      if (error?.code === '23505') {
+        code = genInviteCode();
+        continue;
+      }
+      break;
     }
-    const sharedState = JSON.parse(JSON.stringify(S));
-    delete sharedState.me;
-    delete sharedState.step;
 
-    const { data, error } = await sb
-      .from('houses')
-      .insert({
-        invite_code: code,
-        name: S.house?.name || 'Casa Coinquilink',
-        state_json: sharedState,
-        version: 1
-      })
-      .select()
-      .single();
-
-    if (error) {
+    if (error || !data) {
       console.error('[CQLCloud] Insert house error:', error);
-      root.toast?.('Errore Supabase: ' + error.message);
+      showError('Casa non creata: ' + (error?.message || 'errore sconosciuto'));
       return null;
     }
 
+    const sharedFinal = shared(S);
     cloudMeta = { houseId: data.id, inviteCode: data.invite_code, name: data.name };
     lastSyncedVersion = data.version || 1;
-    base = clone(sharedState);
+    base = clone(sharedFinal);
     persistMeta();
+    console.log('[CQL-HOUSE] casa creata', data.invite_code);
     await uploadInlinePhotos(S);
     await pushStateNow();
     await subscribeToHouse(data.id);
     updateBadge();
     if (typeof root.render === 'function') root.render();
     if (openModalAfter) {
-      root.toast?.(`☁️ Casa online creata! Codice: ${code}`);
+      root.toast?.(`☁️ Casa online creata! Codice: ${data.invite_code}`);
       openCloudModal();
     }
     return data;
@@ -343,10 +473,19 @@
   function createOnce(modal, code) {
     return creating || (creating = _insertCloudHouseFromState(modal, code).finally(() => { creating = null; }));
   }
+
   function detach() {
-    if (houseChannel && sb) sb.removeChannel(houseChannel);
-    houseChannel = null; cloudMeta = null; base = null; lastSyncedVersion = 0;
-    clearTimeout(saveDebounce); persistMeta(); updateBadge();
+    stopPolling();
+    if (houseChannel && sb) {
+      sb.removeChannel(houseChannel).catch(() => {});
+    }
+    houseChannel = null;
+    cloudMeta = null;
+    base = null;
+    lastSyncedVersion = 0;
+    clearTimeout(saveDebounce);
+    persistMeta();
+    updateBadge();
   }
 
   async function createCloudHouse() {
@@ -367,6 +506,15 @@
     return data?.invite_code || null;
   }
 
+  async function fetchHouseByCode(code) {
+    for (let i = 0; i < 2; i++) {
+      const res = await sb.from('houses').select('*').eq('invite_code', code).maybeSingle();
+      if (!res.error) return res;
+      await new Promise(r => setTimeout(r, 350));
+    }
+    return sb.from('houses').select('*').eq('invite_code', code).maybeSingle();
+  }
+
   async function joinCloudHouse(rawCode, overrideProf = null) {
     const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
     if (code.length < 4) {
@@ -380,18 +528,14 @@
     }
     sb = client;
 
-    const { data, error } = await sb
-      .from('houses')
-      .select('*')
-      .eq('invite_code', code)
-      .maybeSingle();
+    const { data, error } = await fetchHouseByCode(code);
 
     if (error) {
-      root.toast?.('Errore connessione Supabase: ' + error.message);
+      showError('Errore connessione Supabase: ' + error.message);
       return false;
     }
     if (!data) {
-      alert('Casa non trovata su Supabase per il codice ' + code);
+      showError('Casa non trovata per il codice ' + code);
       return false;
     }
 
@@ -402,18 +546,22 @@
     let row = data;
     try {
       if (!known) row = await casUpdate(data.id, st => { ensureLocalMemberInHouse(st, prof); return shared(st); });
-    } catch (e) { alert('Ingresso non riuscito: ' + e.message); return false; }
+    } catch (e) { showError('Ingresso non riuscito: ' + e.message); return false; }
+
     cloudMeta = { houseId: row.id, inviteCode: row.invite_code, name: row.name };
     persistMeta();
     base = null;
-    lastSyncedVersion = row.version;
+    lastSyncedVersion = row.version || 1;
     const st = clone(row.state_json);
     base = clone(st);
-    st.me = prof.id; st.step = 3;
+    st.me = prof.id;
+    st.step = 3;
     if (st.house) st.house.code = row.invite_code;
     applyingRemote = true;
     try { root.__CQL_APPLY_STATE(st); } finally { applyingRemote = false; }
+    console.log('[CQL-HOUSE] ingresso', row.invite_code, prof.id);
     await subscribeToHouse(row.id);
+    broadcastHouseRow(row);
     syncMembersTable(st);
     updateBadge();
     root.toast?.(`🟢 Sei entrato in "${row.name}"!`);
@@ -422,15 +570,7 @@
   }
 
   function disconnectCloudHouse() {
-    if (houseChannel && sb) {
-      sb.removeChannel(houseChannel).catch(() => {});
-      houseChannel = null;
-    }
-    cloudMeta = null;
-    base = null;
-    lastSyncedVersion = 0;
-    persistMeta();
-    updateBadge();
+    detach();
     root.toast?.('Disconnesso dalla casa cloud');
     closeCloudModal();
   }
@@ -519,12 +659,12 @@
     badgeEl.classList.remove('online', 'ready');
     if (cloudMeta?.inviteCode && configured) {
       badgeEl.classList.add('online');
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ ${cloudMeta.inviteCode} · v34</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ ${cloudMeta.inviteCode} · v37</span>`;
     } else if (configured) {
       badgeEl.classList.add('ready');
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Cloud · v34</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Cloud · v37</span>`;
     } else {
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Setup · v34</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Setup · v37</span>`;
     }
   }
 
@@ -532,22 +672,27 @@
     if (modalEl) { modalEl.remove(); modalEl = null; }
   }
 
-  /**
-   * Schermata dedicata di benvenuto quando qualcuno apre un link ?joinHouse=CODICE:
-   * mostra il VERO nome della casa e i membri già presenti, fa inserire il proprio nome
-   * e mascotte e unisce l'utente alla casa reale su Supabase (mai più Casa Aurora!).
-   */
+  function getArchetypesMap() {
+    return root.AR || {
+      turbo: { emoji: '⚡', name: 'Turbo Pulizie' },
+      bro: { emoji: '🦸‍♂️', name: 'Bro di Casa' },
+      paciere: { emoji: '🕊️', name: 'Paciere' },
+      ispettore: { emoji: '📸', name: 'Ispettore' }
+    };
+  }
+
   function openInviteJoinModal(houseRow) {
     ensureStyles();
     closeCloudModal();
     const prof = root.__CQL_GET_MY_PROFILE?.() || { id: 'u_' + Math.random().toString(36).slice(2, 8), name: '', sp: 'capybara', ar: 'turbo' };
-    let pickedSp = prof.sp || 'capybara';
+    const pets = [
+      ['capybara', '🦫 Capibara'], ['pinguino', '🐧 Pinguino'], ['gatto', '🐱 Gatto'],
+      ['shiba_inu', '🐶 Shiba Inu'], ['axolotl', '🦎 Axolotl'], ['procione', '🦝 Procione']
+    ];
+    let pickedSp = pets.some(([id]) => id === prof.sp) ? prof.sp : 'capybara';
     const members = Array.isArray(houseRow.state_json?.members) ? houseRow.state_json.members : [];
     const memberNames = members.map(m => m.name).filter(Boolean).join(', ') || 'il creatore';
-    const pets = [
-      ['gatto', '🐱 Gatto'], ['cane', '🐶 Cane'], ['capybara', '🦫 Capybara'],
-      ['pinguino', '🐧 Pinguino'], ['panda', '🐼 Panda'], ['axolotl', '🦎 Axolotl']
-    ];
+    const arMap = getArchetypesMap();
 
     const wrap = document.createElement('div');
     wrap.className = 'cql-cloud-backdrop';
@@ -566,7 +711,7 @@
         <div class="cql-sp-grid">
           ${pets.map(([id, lbl]) => `<button type="button" class="cql-sp-btn ${pickedSp === id ? 'on' : ''}" data-sp="${id}">${lbl}</button>`).join('')}
         </div>
-        <select class="cql-cloud-in" id="cql-inv-ar" style="flex:none">${Object.keys(AR).map(k => `<option value="${k}" ${k === prof.ar ? 'selected' : ''}>${AR[k].emoji} ${AR[k].name}</option>`).join('')}</select>
+        <select class="cql-cloud-in" id="cql-inv-ar" style="flex:none">${Object.keys(arMap).map(k => `<option value="${k}" ${k === prof.ar ? 'selected' : ''}>${arMap[k].emoji} ${arMap[k].name}</option>`).join('')}</select>
         <button class="cql-cloud-btn ok" id="cql-inv-go">🚀 Entra in ${houseRow.name || 'Casa'}!</button>
       </div>
     `;
@@ -653,7 +798,8 @@
       const code = (wrap.querySelector('#cql-join-in').value || '').trim().toUpperCase();
       if (code.length < 4) { root.toast?.('Inserisci un codice valido'); return; }
       const client = await root.CQLCloudCore.ensureSupabaseClient();
-      const { data } = await client.from('houses').select('*').eq('invite_code', code).maybeSingle();
+      sb = client;
+      const { data } = await fetchHouseByCode(code);
       if (!data) { root.toast?.('❌ Nessuna casa trovata con codice ' + code); return; }
       openInviteJoinModal(data);
     };
@@ -665,6 +811,7 @@
     const syncBtn = wrap.querySelector('#cql-force-sync');
     if (syncBtn) syncBtn.onclick = async () => {
       await pushStateNow();
+      await pullHouseNow();
       root.toast?.('☁️ Stato sincronizzato!');
     };
     const leaveBtn = wrap.querySelector('#cql-leave-house');
@@ -701,23 +848,28 @@
     } catch (_) {}
   }
 
-  // Converte i dati salvati dalle versioni vecchie (COIN-1234, casa solo locale, demo)
   async function migrateOld() {
     const S = root.__CQL_GET_STATE?.();
-    const ok = (c) => /^[A-Z]{6}$/.test(c || '');
     if (cloudMeta?.houseId) {
-      if (ok(cloudMeta.inviteCode)) return;
+      if (/^[A-Z2-9]{6}$/.test(cloudMeta.inviteCode)) return;
       const code = genInviteCode();
       const { data, error } = await sb.from('houses').update({ invite_code: code }).eq('id', cloudMeta.houseId).select();
       if (error || !data?.length) return;
-      cloudMeta.inviteCode = code; persistMeta();
+      cloudMeta.inviteCode = code;
+      persistMeta();
       if (S?.house) { S.house.code = code; root.__CQL_SAVE_LOCAL_ONLY(); root.render?.(); }
       return;
     }
     if (!S?.house || !S.members?.length) return;
     const names = S.members.map(m => m.name);
-    if (['Luca', 'Marta', 'Marco'].every(n => names.includes(n))) { // casa demo: si riparte da zero
-      localStorage.removeItem(KEY); root.location.reload(); return;
+    const isLegacyDemo = ['Luca', 'Marta', 'Marco'].every(n => names.includes(n)) ||
+      String(S.house.name || '').trim().toLowerCase() === 'casa aurora';
+    if (isLegacyDemo) {
+      localStorage.removeItem(getStorageKey());
+      localStorage.removeItem('safehouse_pro_v3');
+      localStorage.removeItem(HOUSE_META_KEY);
+      root.location.reload();
+      return;
     }
     await createOnce(false, null);
   }
@@ -737,18 +889,17 @@
           const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
           try { window.history.replaceState({}, '', cleanUrl); } catch (_) {}
 
-          const { data } = await sb.from('houses').select('*').eq('invite_code', code).maybeSingle();
+          const { data } = await fetchHouseByCode(code);
           if (data) {
             const prof = root.__CQL_GET_MY_PROFILE?.();
             const alreadyIn = Array.isArray(data.state_json?.members) && data.state_json.members.some(m => m.id === prof?.id);
             if (alreadyIn) {
               await joinCloudHouse(code);
             } else {
-              // Mostra schermata pulita per scegliere il proprio nome ed entrare nella casa reale!
               openInviteJoinModal(data);
             }
           } else {
-            alert('Casa non trovata su Supabase per il codice ' + code);
+            showError('Casa non trovata per il codice ' + code);
           }
         } else if (cloudMeta?.houseId) {
           const { data, error } = await sb.from('houses').select('*').eq('id', cloudMeta.houseId).maybeSingle();
@@ -756,7 +907,6 @@
             applyRemoteHouseRow(data, { force: true });
             await subscribeToHouse(data.id);
           } else if (!error) {
-            // Casa rimossa su DB: pulisci meta locale
             cloudMeta = null;
             persistMeta();
           }
@@ -772,6 +922,13 @@
     }
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && cloudMeta?.houseId) pullHouseNow();
+  });
+  window.addEventListener('focus', () => {
+    if (cloudMeta?.houseId) pullHouseNow();
+  });
+
   root.CQLCloud = {
     whenReady: () => readyPromise,
     getHouseId: () => cloudMeta?.houseId || null,
@@ -783,6 +940,7 @@
     detach,
     ensureCloudHouseForCopy,
     joinCloudHouse,
+    pullHouseNow,
     createRoomAdapter(gameType, userId) {
       return root.CQLCloudCore?.createRoomAdapter(gameType, {
         houseId: cloudMeta?.houseId || null,

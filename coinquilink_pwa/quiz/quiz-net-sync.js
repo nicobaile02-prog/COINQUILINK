@@ -352,9 +352,16 @@
       this.isHost = true;
 
       if (this.customAdapter) {
-        await this.customAdapter.connect(this.roomCode, true, (msg, fromPeer) => this.onMessage(msg, fromPeer));
-        this.onStatus?.('connected', this.roomCode);
-        return this.roomCode;
+        try {
+          await this.customAdapter.connect(this.roomCode, true, (msg, fromPeer) => this.onMessage(msg, fromPeer));
+          this.onStatus?.('connected', this.roomCode);
+          return this.roomCode;
+        } catch (err) {
+          console.warn('[Quiz] Supabase fallback -> PeerJS:', err?.message || err);
+          try { await this.customAdapter.disconnect?.(); } catch (_) {}
+          this.customAdapter = null;
+          root.CQLCloudCore?.showTransport?.('🟡 Online P2P');
+        }
       }
 
       // Apre subito BroadcastChannel per test multi-scheda immediati
@@ -398,9 +405,16 @@
       this.isHost = false;
 
       if (this.customAdapter) {
-        await this.customAdapter.connect(this.roomCode, false, (msg, fromPeer) => this.onMessage(msg, fromPeer));
-        this.onStatus?.('connected', this.roomCode);
-        return this.roomCode;
+        try {
+          await this.customAdapter.connect(this.roomCode, false, (msg, fromPeer) => this.onMessage(msg, fromPeer));
+          this.onStatus?.('connected', this.roomCode);
+          return this.roomCode;
+        } catch (err) {
+          console.warn('[Quiz] Supabase fallback -> PeerJS:', err?.message || err);
+          try { await this.customAdapter.disconnect?.(); } catch (_) {}
+          this.customAdapter = null;
+          root.CQLCloudCore?.showTransport?.('🟡 Online P2P');
+        }
       }
 
       // 1. Verifica istantanea se esiste una TV Host aperta su un'altra scheda via BroadcastChannel

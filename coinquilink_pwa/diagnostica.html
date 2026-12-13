@@ -1,23 +1,51 @@
-<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagnostica Coinquilink</title>
-<body style="font:15px system-ui;padding:16px;word-break:break-word"><h2>Diagnostica v34</h2><button id="reset">Cancella cache e app vecchia</button><div id="out"></div>
-<script src="./core/cloud-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagnostica Coinquilink v37</title>
+<body style="font:15px system-ui;padding:16px;word-break:break-word;background:#0f172a;color:#f8fafc">
+<h2>Diagnostica Coinquilink v37 (Vercel)</h2>
+<button id="reset" style="padding:10px 14px;border-radius:10px;border:0;background:#6d4aff;color:#fff;font-weight:700;cursor:pointer">Cancella cache, SW e app vecchia</button>
+<div id="out" style="margin-top:14px"></div>
+<script src="./core/cloud-config.js?v=37"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const log=(ok,t)=>{const p=document.createElement('p');p.textContent=(ok?'✅ ':'❌ ')+t;out.appendChild(p)};
-reset.onclick=async()=>{for(const r of await navigator.serviceWorker?.getRegistrations()||[])await r.unregister();for(const k of await caches.keys())await caches.delete(k);localStorage.clear();location.href='./?v=34'};
-async function step(name,fn){try{const r=await fn();if(r?.error)throw r.error;if(Array.isArray(r?.data)&&!r.data.length)throw new Error('nessuna riga (permessi RLS)');log(true,name);return r}catch(e){log(false,name+': '+(e.message||e))}}
+reset.onclick=async()=>{
+  for(const r of await navigator.serviceWorker?.getRegistrations()||[])await r.unregister();
+  for(const k of await caches.keys())await caches.delete(k);
+  localStorage.clear();
+  location.href='./?v=37';
+};
+async function step(name,fn){
+  try{
+    const r=await fn();
+    if(r?.error)throw r.error;
+    if(Array.isArray(r?.data)&&!r.data.length)throw new Error('nessuna riga (permessi RLS)');
+    log(true,name);
+    return r;
+  }catch(e){
+    log(false,name+': '+(e.message||e));
+  }
+}
 (async()=>{
- const c=window.CQL_CLOUD_CONFIG,sb=supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);
- const code='TEST'+Date.now().toString(36).slice(-4).toUpperCase();
- const h=await step('crea casa',()=>sb.from('houses').insert({invite_code:code,name:'test',state_json:{},version:1}).select());
- const id=h?.data[0].id;
- if(id){
-  await step('leggi casa',()=>sb.from('houses').select().eq('id',id));
-  await step('aggiorna casa',()=>sb.from('houses').update({version:2}).eq('id',id).select());
-  await step('salva membro',()=>sb.from('house_members').upsert({id:'t_'+code,house_id:id,name:'t',avatar:'gatto',role:'member',points:0,coins:0},{onConflict:'house_id,id'}).select());
-  await step('salva stanza gioco',()=>sb.from('game_rooms').upsert({room_code:code,game_type:'uno',host_id:'t',house_id:id,status:'LOBBY',state_json:{}},{onConflict:'room_code'}).select());
-  await step('carica foto',()=>sb.storage.from(c.STORAGE_BUCKET).upload(id+'/test.jpg',new Blob(['x'],{type:'image/jpeg'})));
-  await step('tempo reale casa',()=>new Promise((ok,no)=>{setTimeout(()=>no(new Error('nessun evento')),9000);sb.channel('d'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'houses',filter:'id=eq.'+id},()=>ok()).subscribe(s=>{if(s==='SUBSCRIBED')setTimeout(()=>sb.from('houses').update({version:3}).eq('id',id).then(),1500)})}));
- }
- log(true,'Fine. Fai uno screenshot di questa pagina.');
+  const c=window.CQL_CLOUD_CONFIG,sb=supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);
+  const code='TEST'+Date.now().toString(36).slice(-4).toUpperCase();
+  const h=await step('crea casa (houses)',()=>sb.from('houses').insert({invite_code:code,name:'Test v37',state_json:{},version:1}).select());
+  const id=h?.data?.[0]?.id;
+  if(id){
+    await step('leggi casa',()=>sb.from('houses').select().eq('id',id));
+    await step('aggiorna casa',()=>sb.from('houses').update({version:2}).eq('id',id).select());
+    await step('salva membro (house_members)',()=>sb.from('house_members').upsert({id:'t_'+code,house_id:id,name:'t',avatar:'gatto',role:'member',points:0,coins:0},{onConflict:'house_id,id'}).select());
+    await step('salva stanza gioco (game_rooms)',()=>sb.from('game_rooms').upsert({room_code:code,game_type:'uno',host_id:'t',house_id:id,status:'LOBBY',state_json:{}},{onConflict:'room_code'}).select());
+    await step('carica foto (Storage)',()=>sb.storage.from(c.STORAGE_BUCKET).upload(id+'/test.jpg',new Blob(['x'],{type:'image/jpeg'})));
+    await step('canale Realtime Broadcast (giochi + sync casa)',()=>new Promise((ok,no)=>{
+      const tm=setTimeout(()=>no(new Error('timeout realtime broadcast')),8000);
+      const ch=sb.channel('diag-bc-'+code,{config:{broadcast:{self:true}}})
+        .on('broadcast',{event:'ping'},()=>{clearTimeout(tm);sb.removeChannel(ch);ok();})
+        .subscribe(s=>{if(s==='SUBSCRIBED')ch.send({type:'broadcast',event:'ping',payload:{ok:1}});});
+    }));
+    await step('postgres_changes casa (opzionale — v37 usa anche broadcast+polling)',()=>new Promise((ok,no)=>{
+      const tm=setTimeout(()=>no(new Error('non attivo su Supabase, coperto dal fallback broadcast+polling')),7000);
+      const ch=sb.channel('d'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'houses',filter:'id=eq.'+id},()=>{clearTimeout(tm);sb.removeChannel(ch);ok();}).subscribe(s=>{if(s==='SUBSCRIBED')setTimeout(()=>sb.from('houses').update({version:3}).eq('id',id).then(),1200);});
+    }));
+  }
+  log(true,'Fine diagnostica v37.');
 })().catch(e=>log(false,e.message));
 </script></body></html>

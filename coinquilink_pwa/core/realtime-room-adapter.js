@@ -7,13 +7,20 @@
   let sbLoadPromise = null;
   let sbClient = null;
 
-  function loadScript(src) {
+  function loadScript(src, timeoutMs = 9000) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        s.remove();
+        reject(new Error('Timeout caricamento ' + src));
+      }, timeoutMs);
       s.src = src;
       s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => { s.remove(); reject(new Error('Impossibile caricare ' + src)); };
+      s.onload = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
+      s.onerror = () => { if (!done) { done = true; clearTimeout(timer); s.remove(); reject(new Error('Impossibile caricare ' + src)); } };
       document.head.appendChild(s);
     });
   }
@@ -47,7 +54,7 @@
 
     const cfg = root.CQL_CLOUD_CONFIG;
     sbClient = root.supabase.createClient(cfg.SUPABASE_URL.trim(), cfg.SUPABASE_ANON_KEY.trim(), {
-      realtime: { params: { eventsPerSecond: 15 } }
+      realtime: { params: { eventsPerSecond: 20 } }
     });
     return sbClient;
   }
@@ -69,7 +76,7 @@
     if (!el) {
       el = document.body.appendChild(document.createElement('div'));
       el.id = 'cql-transport';
-      el.style.cssText = 'position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;padding:5px 9px;border-radius:99px;background:#0f172a;color:#fff;font:600 11px system-ui;pointer-events:none';
+      el.style.cssText = 'position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;padding:5px 9px;border-radius:99px;background:#0f172a;color:#fff;font:600 11px system-ui;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.35)';
     }
     el.textContent = text;
   }
@@ -81,6 +88,7 @@
       this.userId = opts.userId || ('u_' + Math.random().toString(36).slice(2, 8));
       this.clientId = this.userId + '_' + Math.random().toString(36).slice(2, 6);
       this.channel = null;
+      this.bc = null;
       this.roomCode = null;
       this.isHost = false;
       this.onMessage = null;
@@ -88,11 +96,50 @@
       this._presentPeers = new Set();
       this._lastLobbySnapshot = null;
       this._lastStateSnapshot = null;
+      this._closing = null;
+      this._queue = Promise.resolve();
     }
 
     async connect(roomCode, isHost, onMessage) {
+      try {
+        await this._connect(roomCode, isHost, onMessage);
+      } catch (e) {
+        console.warn('[CQL-ROOM] Supabase connect error:', e.message || e);
+        await this.disconnect();
+        throw e;
+      }
+    }
+
+    _openLocalBridge(topic) {
+      if (typeof root.BroadcastChannel === 'undefined') return;
+      try {
+        this.bc = new root.BroadcastChannel(topic);
+        this.bc.onmessage = (ev) => {
+          const payload = ev.data;
+          if (!payload || payload._from === this.clientId) return;
+          if (payload._to && payload._to !== this.clientId) return;
+          this._handleIncoming(payload.data, payload._from);
+        };
+      } catch (_) {}
+    }
+
+    _handleIncoming(data, fromPeer) {
+      if (!data) return;
+      if (this.isHost && data.type === 'SYNC_REQ') {
+        if (this._lastLobbySnapshot) this.sendTo(fromPeer, this._lastLobbySnapshot);
+        else if (this._lastStateSnapshot && this.gameType !== 'uno') this.sendTo(fromPeer, this._lastStateSnapshot);
+        return;
+      }
+      try {
+        this.onMessage?.(data, fromPeer);
+      } catch (err) {
+        console.error('[SupabaseRoomAdapter] onMessage error:', err);
+      }
+    }
+
+    async _connect(roomCode, isHost, onMessage) {
       await this.disconnect();
-      await this._closing;
+      if (this._closing) await this._closing;
       this.roomCode = String(roomCode || '').trim().toUpperCase();
       this.isHost = !!isHost;
       this.onMessage = onMessage;
@@ -101,13 +148,9 @@
       if (!sb) throw new Error('Supabase non configurato in core/cloud-config.js');
       this.sb = sb;
 
-      if (!this.isHost) {
-        const { data, error } = await sb.from('game_rooms').select('game_type').eq('room_code', this.roomCode).maybeSingle();
-        if (error) throw new Error('Errore Supabase: ' + error.message);
-        if (!data || data.game_type !== this.gameType) throw new Error('Stanza non trovata');
-      }
-
       const topic = `cql-room-${this.gameType}-${this.roomCode}`;
+      this._openLocalBridge(topic);
+
       const ch = sb.channel(topic, {
         config: {
           broadcast: { self: false, ack: false },
@@ -118,11 +161,7 @@
       ch.on('broadcast', { event: 'msg' }, ({ payload }) => {
         if (!payload || payload._from === this.clientId) return;
         if (payload._to && payload._to !== this.clientId) return;
-        try {
-          this.onMessage?.(payload.data, payload._from);
-        } catch (err) {
-          console.error('[SupabaseRoomAdapter] onMessage error:', err);
-        }
+        this._handleIncoming(payload.data, payload._from);
       });
 
       ch.on('presence', { event: 'leave' }, ({ key }) => {
@@ -146,34 +185,52 @@
         }
       });
 
+      // Assegna subito così un eventuale timeout/errore rimuove sempre il canale
+      this.channel = ch;
+
       await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Timeout connessione stanza online')), 12000);
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          reject(new Error('Timeout connessione stanza online'));
+        }, 9000);
         ch.subscribe(async (status) => {
+          if (settled) return;
           if (status === 'SUBSCRIBED') {
+            settled = true;
             clearTimeout(timer);
             try { await ch.track({ userId: this.userId, isHost: this.isHost, joinedAt: Date.now() }); } catch (_) {}
             resolve();
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            settled = true;
             clearTimeout(timer);
             reject(new Error('Errore canale Supabase Realtime (' + status + ')'));
           }
         });
       });
 
-      this.channel = ch;
-
+      // Persistenza su game_rooms STRICTLY BEST-EFFORT (non blocca MAI il gioco se RLS o schema differiscono)
       if (this.isHost) {
-        await this._upsertRoomRecord({ status: 'LOBBY', state_json: { _phase: 'LOBBY', players: [{ id: this.userId, isHost: true }] } });
-        if (this._dbError) throw new Error('Stanza non registrata: ' + this._dbError);
+        this._upsertRoomRecord({
+          status: 'LOBBY',
+          state_json: { _phase: 'LOBBY', players: [{ id: this.userId, isHost: true }] }
+        }).catch(() => {});
       } else {
-        await this._tryHydrateRoom();
+        this._tryHydrateRoom().catch(() => {});
+        // Richiedi subito lo stato corrente all'host via Realtime
+        setTimeout(() => {
+          if (this.channel) this.send({ type: 'SYNC_REQ' });
+        }, 180);
       }
-      showTransport('🟢 Connesso via Supabase Realtime');
+
+      showTransport('🟢 Online Realtime');
+      console.log('[CQL-ROOM]', this.isHost ? 'stanza creata' : 'ingresso', this.gameType, this.roomCode);
     }
 
     _upsertRoomRecord(patch) {
       const code = this.roomCode;
-      this._queue = (this._queue || Promise.resolve()).then(() => this._write(code, patch));
+      this._queue = (this._queue || Promise.resolve()).then(() => this._write(code, patch)).catch(() => {});
       return this._queue;
     }
 
@@ -189,22 +246,28 @@
           state_json: patch.state_json || {},
           updated_at: new Date().toISOString()
         };
-        const { error } = await this.sb.from('game_rooms').upsert(row, { onConflict: 'room_code' });
-        this._dbError = error?.message || null;
+        let { error } = await this.sb.from('game_rooms').upsert(row, { onConflict: 'room_code' });
+        if (error && row.house_id) {
+          // Retry senza house_id se FK/UUID fallisce
+          row.house_id = null;
+          ({ error } = await this.sb.from('game_rooms').upsert(row, { onConflict: 'room_code' }));
+        }
+        if (error) console.warn('[SupabaseRoomAdapter] game_rooms (non bloccante):', error.message);
       } catch (e) {
-        console.warn('[SupabaseRoomAdapter] game_rooms upsert skipped:', e.message || e);
+        console.warn('[SupabaseRoomAdapter] game_rooms skip:', e.message || e);
       }
     }
 
     async _tryHydrateRoom() {
       if (!this.sb || !this.roomCode) return;
       try {
-        const { data } = await this.sb
+        const { data, error } = await this.sb
           .from('game_rooms')
-          .select('status, state_json')
+          .select('game_type, status, state_json')
           .eq('room_code', this.roomCode)
           .maybeSingle();
-        if (!data || !data.state_json) return;
+        if (error || !data || !data.state_json) return;
+        if (data.game_type && data.game_type !== this.gameType) return;
 
         if (data.status === 'LOBBY' && Array.isArray(data.state_json.players) && data.state_json.players.length > 0) {
           setTimeout(() => {
@@ -223,12 +286,15 @@
     }
 
     send(payload) {
-      if (!this.channel) return;
-      this.channel.send({
-        type: 'broadcast',
-        event: 'msg',
-        payload: { _from: this.clientId, data: payload }
-      });
+      const env = { _from: this.clientId, data: payload };
+      if (this.channel) {
+        try {
+          this.channel.send({ type: 'broadcast', event: 'msg', payload: env });
+        } catch (_) {}
+      }
+      if (this.bc) {
+        try { this.bc.postMessage(env); } catch (_) {}
+      }
 
       if (this.isHost && payload?.type === 'LOBBY_SYNC') {
         this._lastLobbySnapshot = payload;
@@ -243,7 +309,7 @@
       }
 
       if (this.isHost && payload?.type === 'STATE_SYNC' && payload.state) {
-        this._lastLobbySnapshot = null;
+        if (payload.state.status !== 'LOBBY') this._lastLobbySnapshot = null;
         this._lastStateSnapshot = payload;
         this._upsertRoomRecord({
           status: payload.state.status || 'PLAYING',
@@ -253,27 +319,34 @@
     }
 
     sendTo(peerId, payload) {
-      if (!this.channel) return;
+      const env = { _from: this.clientId, _to: peerId, data: payload };
       if (this.isHost && this.gameType === 'uno' && payload?.type === 'STATE_SYNC') {
         this._lastLobbySnapshot = null;
-        this._upsertRoomRecord({ status: 'PLAYING', state_json: {} }); // mai le carte nel DB
+        this._upsertRoomRecord({ status: 'PLAYING', state_json: {} });
       }
-      this.channel.send({
-        type: 'broadcast',
-        event: 'msg',
-        payload: { _from: this.clientId, _to: peerId, data: payload }
-      });
+      if (this.channel) {
+        try {
+          this.channel.send({ type: 'broadcast', event: 'msg', payload: env });
+        } catch (_) {}
+      }
+      if (this.bc) {
+        try { this.bc.postMessage(env); } catch (_) {}
+      }
     }
 
     disconnect() {
       showTransport(null);
-      if (this.channel) this._closing = this._close();
+      if (this.channel || this.bc) this._closing = this._close();
       return this._closing || Promise.resolve();
     }
 
     async _close() {
       this._lastLobbySnapshot = null;
       this._lastStateSnapshot = null;
+      if (this.bc) {
+        try { this.bc.close(); } catch (_) {}
+        this.bc = null;
+      }
       if (this.channel && this.sb) {
         const ch = this.channel;
         this.channel = null;

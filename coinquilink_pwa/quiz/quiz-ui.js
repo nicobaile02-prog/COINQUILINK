@@ -237,11 +237,7 @@
                 <small>Pulsantiera gigante A/B/C/D a tutto schermo con vibrazione aptica.</small>
               </button>
 
-              <button class="qz-role-btn single" id="qz-pick-single">
-                <span class="qz-role-ic">🎮</span>
-                <strong>Schermo Singolo</strong>
-                <small>Gioca subito su questo dispositivo contro 3 Bot AI senza TV esterna.</small>
-              </button>
+              
             </div>
           </div>
 
@@ -272,7 +268,6 @@
         if (code.length >= 4) this.h.onJoinAsPhone(code);
         else this.h.onChooseRole('phone');
       };
-      this.stageEl.querySelector('#qz-pick-single').onclick = () => this.h.onChooseRole('single');
       this.stageEl.querySelector('#qz-join-now').onclick = () => {
         this.h.onJoinAsPhone(this.stageEl.querySelector('#qz-code-in').value.trim());
       };

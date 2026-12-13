@@ -321,12 +321,12 @@
         let qTries = 0;
         const retryQHello = () => {
           qTries++;
-          if (qTries > 7 || this.ctx.role !== 'phone' || this.ctx.roomCode !== clean) return;
+          if (qTries > 8 || this.ctx.role !== 'phone' || this.ctx.roomCode !== clean) return;
           if ((this.engine.state?.players || []).some(p => p.id === this.localId)) return;
           this.net.broadcast(qHello);
-          setTimeout(retryQHello, Math.min(8000, 600 * 2 ** qTries));
+          setTimeout(retryQHello, 1000);
         };
-        setTimeout(retryQHello, 900);
+        setTimeout(retryQHello, 1000);
         vibrate(35);
         this.audio.playJoin();
         this.render();

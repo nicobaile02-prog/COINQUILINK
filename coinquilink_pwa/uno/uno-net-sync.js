@@ -72,9 +72,16 @@
       this.isHost = true;
 
       if (this.customAdapter) {
-        await this.customAdapter.connect(this.roomCode, true, (msg, fromPeer) => this.onMessage(msg, fromPeer));
-        this.onStatus?.('connected', this.roomCode);
-        return this.roomCode;
+        try {
+          await this.customAdapter.connect(this.roomCode, true, (msg, fromPeer) => this.onMessage(msg, fromPeer));
+          this.onStatus?.('connected', this.roomCode);
+          return this.roomCode;
+        } catch (err) {
+          console.warn('[UNO] Supabase fallback -> PeerJS:', err?.message || err);
+          try { await this.customAdapter.disconnect?.(); } catch (_) {}
+          this.customAdapter = null;
+          root.CQLCloudCore?.showTransport?.('🟡 Online P2P');
+        }
       }
 
       const PeerCtor = await ensurePeerJS();
@@ -102,9 +109,16 @@
       this.isHost = false;
 
       if (this.customAdapter) {
-        await this.customAdapter.connect(this.roomCode, false, (msg, fromPeer) => this.onMessage(msg, fromPeer));
-        this.onStatus?.('connected', this.roomCode);
-        return this.roomCode;
+        try {
+          await this.customAdapter.connect(this.roomCode, false, (msg, fromPeer) => this.onMessage(msg, fromPeer));
+          this.onStatus?.('connected', this.roomCode);
+          return this.roomCode;
+        } catch (err) {
+          console.warn('[UNO] Supabase fallback -> PeerJS:', err?.message || err);
+          try { await this.customAdapter.disconnect?.(); } catch (_) {}
+          this.customAdapter = null;
+          root.CQLCloudCore?.showTransport?.('🟡 Online P2P');
+        }
       }
 
       const PeerCtor = await ensurePeerJS();

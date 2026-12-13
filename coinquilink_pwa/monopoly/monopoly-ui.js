@@ -403,9 +403,7 @@
           <div class="mp-token-grid">${tokensHtml}</div>
 
           <div class="mp-toggle-row">
-            <button class="mp-btn ${lobby.vsAI ? 'mp-btn-pri' : 'mp-btn-sec'} mp-full" data-act="lobby-toggle-ai">
-              ${lobby.vsAI ? '🤖 Modalità: Solo vs. AI' : '🌐 Modalità: Stanza Multiplayer'}
-            </button>
+            
           </div>
 
           ${lobby.vsAI ? `

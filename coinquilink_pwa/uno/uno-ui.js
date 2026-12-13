@@ -66,7 +66,7 @@
             <div class="u-av-grid">${avHtml}</div>
           </div>
           <div class="u-mode-tabs">
-            <button class="u-tab ${lobby.vsAI ? 'active' : ''}" id="u-tab-ai">🤖 Solo vs AI</button>
+            
             <button class="u-tab ${!lobby.vsAI ? 'active' : ''}" id="u-tab-mp">🌐 Online</button>
           </div>
           ${lobby.vsAI ? `
@@ -106,7 +106,6 @@
       const nameIn = this.overlayEl.querySelector('#u-name-in');
       nameIn.oninput = () => this.h.onSetName(nameIn.value.trim() || 'Giocatore', true);
       this.overlayEl.querySelectorAll('[data-av]').forEach(b => b.onclick = () => this.h.onPickToken(b.dataset.av));
-      this.overlayEl.querySelector('#u-tab-ai').onclick = () => { if (!lobby.vsAI) this.h.onToggleAI(); };
       this.overlayEl.querySelector('#u-tab-mp').onclick = () => { if (lobby.vsAI) this.h.onToggleAI(); };
       this.overlayEl.querySelectorAll('[data-aic]').forEach(b => b.onclick = () => this.h.onSetAICount(Number(b.dataset.aic)));
       const startBtn = this.overlayEl.querySelector('#u-start-btn');

@@ -116,7 +116,7 @@
             <div class="gl-car-grid">${carsHtml}</div>
           </div>
           <div class="gl-mode-tabs">
-            <button class="gl-tab ${lobby.vsAI ? 'active' : ''}" id="gl-tab-ai">🤖 Solo vs AI</button>
+            
             <button class="gl-tab ${!lobby.vsAI ? 'active' : ''}" id="gl-tab-mp">🌐 Online</button>
           </div>
           ${lobby.vsAI ? `
@@ -155,7 +155,6 @@
       nameIn.oninput = () => this.h.onSetName(nameIn.value.trim() || 'Giocatore', true);
       this.overlayEl.querySelectorAll('[data-map]').forEach(b => b.onclick = () => this.h.onPickMap?.(b.dataset.map));
       this.overlayEl.querySelectorAll('[data-car]').forEach(b => b.onclick = () => this.h.onPickToken(b.dataset.car));
-      this.overlayEl.querySelector('#gl-tab-ai').onclick = () => { if (!lobby.vsAI) this.h.onToggleAI(); };
       this.overlayEl.querySelector('#gl-tab-mp').onclick = () => { if (lobby.vsAI) this.h.onToggleAI(); };
       this.overlayEl.querySelectorAll('[data-aic]').forEach(b => b.onclick = () => this.h.onSetAICount(Number(b.dataset.aic)));
       const startBtn = this.overlayEl.querySelector('#gl-start-btn');

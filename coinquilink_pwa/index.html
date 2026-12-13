@@ -612,10 +612,10 @@ input:focus,textarea:focus,select:focus{border-color:var(--pr)}
 }
 .sg-pod-row.top{background:rgba(254,240,138,.2);border-color:#FEF08A}
 </style>
-<link rel="stylesheet" href="./monopoly/monopoly-styles.css">
-<link rel="stylesheet" href="./life/life-styles.css">
-<link rel="stylesheet" href="./uno/uno-styles.css">
-<link rel="stylesheet" href="./quiz/quiz-styles.css">
+<link rel="stylesheet" href="./monopoly/monopoly-styles.css?v=37">
+<link rel="stylesheet" href="./life/life-styles.css?v=37">
+<link rel="stylesheet" href="./uno/uno-styles.css?v=37">
+<link rel="stylesheet" href="./quiz/quiz-styles.css?v=37">
 </head>
 <body>
 <div id="app"></div>
@@ -718,6 +718,22 @@ const logoSvg=`<svg width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns
 
 const KEY='coinquilink_pro_v4';
 const LEGACY_KEY='safehouse_pro_v3';
+window.CQL_STORAGE_KEY=KEY;
+window.AR=AR;
+try{
+  if(localStorage.getItem('cql_v37_clean_done')!=='1'){
+    const m0=JSON.parse(localStorage.getItem('coinquilink_cloud_house_v1')||'null');
+    const s0=JSON.parse(localStorage[KEY]||localStorage[LEGACY_KEY]||'null');
+    const isAur=(m0?.name&&String(m0.name).trim().toLowerCase()==='casa aurora')||(s0?.house?.name&&String(s0.house.name).trim().toLowerCase()==='casa aurora');
+    const isDemo=Array.isArray(s0?.members)&&['Luca','Marta','Marco'].every(n=>s0.members.some(m=>m.name===n));
+    if(isAur||isDemo){
+      localStorage.removeItem('coinquilink_cloud_house_v1');
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(LEGACY_KEY);
+    }
+    localStorage.setItem('cql_v37_clean_done','1');
+  }
+}catch(_){}
 const H=36e5, D=24*H;
 const TARGET_PT=25; /* 25 pt quota a testa => per 4 coinquilini = 100 pt = 100% del Cerchio! */
 const EXTRA_NAMES=['Luca','Marta','Marco','Elena','Paolo','Chiara'];
@@ -753,14 +769,14 @@ let S=(()=>{
 let tab='home', taskSub='chores', sheetOn=false, sheetMode=null, activeStream=null;
 let pulseWheel=false, shakeApp=false, lastGain=null;
 let tmp={
-  o:{name:'',sp:'gatto',ar:'turbo',mode:'crea',hn:'Casa Aurora',rw:'Pizza del venerdì insieme',rwIc:'🍕',chores:CH_DEFAULT.map(c=>({...c})),join:''},
+  o:{name:'',sp:'gatto',ar:'turbo',mode:'crea',hn:'',rw:'Pizza del venerdì insieme',rwIc:'🍕',chores:CH_DEFAULT.map(c=>({...c})),join:''},
   r:{self:false,lv:1,t:null,qIdx:0,note:'',evidence:null},
   w:0,
   photo:{k:null,id:null,data:null,note:'',cam:false},
   mgr:{tab:'week',editId:null,t:'',icon:'🧹',pts:15,who:'',saveRec:true}
 };
 
-const svLocal=()=>{try{localStorage[KEY]=JSON.stringify(S)}catch(e){toast('Memoria piena: prova Reset Demo nelle Impostazioni')}};
+const svLocal=()=>{try{localStorage[KEY]=JSON.stringify(S)}catch(e){toast('Memoria piena: libera spazio sul telefono')}};
 const sv=()=>{svLocal();window.CQLCloud?.onLocalSave?.();};
 const getOrCreateDeviceProfile=()=>{
   try{
@@ -777,7 +793,7 @@ const getOrCreateDeviceProfile=()=>{
 };
 window.__CQL_ROT_TASKS=()=>{if(typeof rotTasks==='function')rotTasks();};
 window.__CQL_GET_STATE=()=>S;
-function cqlAdapter(g,id){const a=window.CQLCloud?.createRoomAdapter(g,id)||null;window.CQLCloudCore?.showTransport(a?null:'🟠 Fallback PeerJS');return a;}
+function cqlAdapter(g,id){const a=window.CQLCloud?.createRoomAdapter(g,id)||null;window.CQLCloudCore?.showTransport(a?null:'🔴 Supabase non configurato');return a;}
 window.__CQL_GET_MY_PROFILE=getOrCreateDeviceProfile;
 window.__CQL_SAVE_LOCAL_ONLY=svLocal;
 window.__CQL_APPLY_STATE=(incoming)=>{S=incoming;svLocal();if(typeof window.render==='function')window.render();};
@@ -973,30 +989,6 @@ function rotTasks(){
   S.members.forEach(m=>{m.susp=false;m.duel=false;m.mic={d:'',n:0,w:0};});
   S.house.claimed=false;
 }
-function makeDemoCanvas(sp,title){
-  const c=document.createElement('canvas');
-  c.width=640;c.height=480;
-  const x=c.getContext('2d');
-  const g=x.createLinearGradient(0,0,640,480);
-  g.addColorStop(0,'#EDE9FE');g.addColorStop(1,'#DBEAFE');
-  x.fillStyle=g;x.fillRect(0,0,640,480);
-  x.fillStyle='rgba(255,255,255,.72)';
-  x.beginPath();x.roundRect(40,36,560,360,28);x.fill();
-  return new Promise(res=>{
-    const im=new Image();
-    im.onload=()=>{
-      x.drawImage(im,185,55,270,270);
-      x.fillStyle='#1F1C44';x.font='800 22px Plus Jakarta Sans,sans-serif';x.textAlign='center';
-      x.fillText(title||'Faccenda completata!',320,364);
-      x.fillStyle='rgba(31,28,68,.82)';x.fillRect(0,444,640,36);
-      x.fillStyle='#fff';x.font='700 14px Plus Jakarta Sans,sans-serif';x.textAlign='left';
-      x.fillText('COINQUILINK · Prova verificabile · '+new Date().toLocaleString('it-IT'),16,467);
-      res(c.toDataURL('image/jpeg',.72));
-    };
-    im.src=IMG[sp+'_p']||IMG[sp];
-  });
-}
-function demo(){toast('Demo rimossa: crea una casa o usa un invito');}
 
 /* ---------- CERCHIO DI CONTENIMENTO ACCESSIBILE ---------- */
 const pol=(a,r)=>[100+r*Math.cos(a),100+r*Math.sin(a)];
@@ -1314,7 +1306,7 @@ function renderPhotoSheet(){
       <button class="b2" onclick="startCam()">${ic('cam',16)} Fotocamera</button>
       <label class="b2" style="cursor:pointer">🖼️ Galleria<input type="file" accept="image/*" capture="environment" hidden onchange="pickFile(this)"></label>
     </div>
-    <button class="b2" style="width:100%;margin-bottom:10px;background:var(--sc)" onclick="genDemoPhoto()">✨ Genera foto demo veloce</button>`;
+    `;
   }
 
   sheet(`
@@ -1334,7 +1326,7 @@ function renderPhotoSheet(){
 
 async function startCam(){
   if(!navigator.mediaDevices?.getUserMedia){
-    toast('Fotocamera live non disponibile qui: usa Galleria o Foto demo!');
+    toast('Fotocamera live non disponibile qui: usa Galleria!');
     return;
   }
   try{
@@ -1344,7 +1336,7 @@ async function startCam(){
     const v=$('#liveCam');
     if(v)v.srcObject=activeStream;
   }catch(e){
-    toast('Permesso fotocamera negato: usa Galleria o Foto demo!');
+    toast('Permesso fotocamera negato: usa Galleria!');
   }
 }
 function snapCam(){
@@ -1364,15 +1356,6 @@ function pickFile(inp){
     renderPhotoSheet();
   };
   im.src=URL.createObjectURL(f);
-}
-function genDemoPhoto(){
-  const {k,id}=tmp.photo;
-  const item=k==='t'?S.tasks.find(x=>x.id===id):S.repairs.find(x=>x.id===id);
-  const label=k==='t'?item?.t:item?.quest;
-  makeDemoCanvas(me().sp,label||'Faccenda fatta!').then(data=>{
-    tmp.photo.data=data;
-    renderPhotoSheet();
-  });
 }
 
 function submitPhoto(){
@@ -1773,7 +1756,7 @@ const copyTxt=t=>{
   else toast(t);
 };
 const inviteLink=()=>{
-  const code=window.CQLCloud?.getInviteCode?.();
+  const code=window.CQLCloud?.getInviteCode?.()||S?.house?.code||'';
   return code?`${location.origin}${location.pathname}?joinHouse=${code}`:'';
 };
 async function copyHouseInvite(asLink=true){
@@ -1823,6 +1806,36 @@ function openNotifications(){
   `,'notif');
 }
 
+function startNewWeek(){
+  if(!S?.house||!S?.members?.length)return;
+  S.house.week=(S.house.week||1)+1;
+  S.house.weekStartedAt=now();
+  S.house.rewardAt=now()+7*D;
+  S.house.claimed=false;
+  S.members.forEach(m=>{m.us=0;m.duel=false;m.susp=false;});
+  rotTasks();
+  sv();
+  sfx('unlock');
+  if(sheetOn)cls();else render();
+  toast(`🔄 Settimana #${S.house.week} iniziata! Faccende ruotate.`);
+}
+
+function resetAllAppData(){
+  try{window.CQLCloud?.detach?.();}catch(_){}
+  try{
+    localStorage.removeItem('coinquilink_cloud_house_v1');
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(LEGACY_KEY);
+    localStorage.removeItem('coinquilink_sg_v1');
+  }catch(_){}
+  tmp.o.hn='';
+  tmp.o.join='';
+  S={step:0,cbMode:false};
+  tab='home';
+  cls();
+  toast('Dati azzerati');
+}
+
 function openSettings(){
   const cb=isCB();
   const snd=S.sfx!==false;
@@ -1865,9 +1878,9 @@ function openSettings(){
     <div style="display:grid;gap:8px;margin-top:10px">
       <button class="b" onclick="openManageChores('week')">🧹 Personalizza faccende e punti</button>
       <button class="b2" style="width:100%" onclick="triggerPwaInstall()">📲 ${isPwaInstalled()?'App già installata ✓':'Installa App su Smartphone'}</button>
-      <button class="b2" style="width:100%" onclick="addMemberSim()">➕ Simula ingresso coinquilino (${S.members.length}/6)</button>
+      
       <button class="b2" style="width:100%" onclick="startNewWeek()">🔄 Ruota faccende (Nuova Settimana)</button>
-      <button class="b b-err" onclick="localStorage.removeItem(KEY);localStorage.removeItem(LEGACY_KEY);S={step:0,cbMode:false};tab='home';cls();toast('Dati azzerati')">🗑️ Reset completo &amp; Onboarding</button>
+      <button class="b b-err" onclick="resetAllAppData()">🗑️ Reset completo &amp; Onboarding</button>
     </div>
   `,'settings');
 }
@@ -2002,7 +2015,7 @@ function viewOnboarding(){
       </div>
       ${o.mode==='crea'
         ?`<p class="mu sm" style="margin:6px 0 4px">Nome della casa</p>
-          <input value="${esc(o.hn)}" oninput="tmp.o.hn=this.value">
+          <input placeholder="Es. Casa Via Roma" value="${esc(o.hn)}" oninput="tmp.o.hn=this.value">
           <p class="mu sm" style="margin:10px 0 4px">Ricompensa settimanale in palio 🎁</p>
           <input value="${esc(o.rw)}" oninput="tmp.o.rw=this.value">
           <div class="strip" style="margin-top:6px">
@@ -2085,13 +2098,11 @@ async function createHouseFlow(){
   const keepCb=!!S.cbMode;
   const code6=genRealCode6();
   S={step:2,members:[g],me:g.id,cbMode:keepCb};
-  initHouse((o.hn||'').trim()||'La nostra Casa',(o.rw||'').trim()||'Pizza del venerdì',o.rwIc||'🍕',o.chores,code6);
+  initHouse((o.hn||'').trim()||('Casa di '+nm),(o.rw||'').trim()||'Pizza del venerdì',o.rwIc||'🍕',o.chores,code6);
   rotTasks();
-  svLocal();
-  render();
   toast('☁️ Creazione casa online su Supabase…');
   const created=await window.CQLCloud?.createHouseFromOnboarding(code6);
-  if(!created){S=prev;svLocal();render();alert('Casa NON creata su Supabase. Controlla la connessione e riprova.');return;}
+  if(!created){S=prev;svLocal();render();return;}
   S.house.code=created.invite_code;svLocal();
   toast(`✅ Casa online pronta! Codice: ${created.invite_code}`);
   render();
@@ -2845,7 +2856,7 @@ render();
             </div>
           </div>
           ${lobbyMembers.length<members.length
-            ?`<button class="sg-glass-btn" onclick="__SG.simJoinLobby()">+ Unisci</button>`
+            ?``
             :`<span class="sg-glass-btn" style="background:rgba(16,185,129,.28);border-color:rgba(167,243,208,.5)">Tutti pronti ✓</span>`
           }
         </div>
@@ -3065,7 +3076,7 @@ render();
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.16)">
             <div class="r" style="margin-bottom:8px">
               <b class="f" style="font-size:13px">Giocatori connessi (${lobbyMembers.length}/${members.length})</b>
-              ${lobbyMembers.length<members.length?`<button class="sg-glass-btn" onclick="__SG.simJoinLobby(true)">+ Simula smartphone</button>`:''}
+              ${lobbyMembers.length<members.length?``:''}
             </div>
             <div class="r" style="flex-wrap:wrap;gap:8px">
               ${lobbyMembers.map(lm=>`
@@ -3566,31 +3577,31 @@ render();
   window.render();
 })();
 </script>
-<script src="./core/cloud-config.js"></script>
-<script src="./core/realtime-room-adapter.js"></script>
-<script src="./core/cloud-sync.js"></script>
-<script src="./monopoly/board-data.js"></script>
-<script src="./monopoly/rules-engine.js"></script>
-<script src="./monopoly/net-sync.js"></script>
-<script src="./monopoly/scene-3d.js"></script>
-<script src="./monopoly/monopoly-ui.js"></script>
-<script src="./monopoly/index.js"></script>
-<script src="./life/life-data.js"></script>
-<script src="./life/life-engine.js"></script>
-<script src="./life/life-net-sync.js"></script>
-<script src="./life/life-scene-3d.js"></script>
-<script src="./life/life-ui.js"></script>
-<script src="./life/index.js"></script>
-<script src="./uno/uno-data.js"></script>
-<script src="./uno/uno-engine.js"></script>
-<script src="./uno/uno-net-sync.js"></script>
-<script src="./uno/uno-scene-3d.js"></script>
-<script src="./uno/uno-ui.js"></script>
-<script src="./uno/index.js"></script>
-<script src="./quiz/quiz-data.js"></script>
-<script src="./quiz/quiz-engine.js"></script>
-<script src="./quiz/quiz-net-sync.js"></script>
-<script src="./quiz/quiz-ui.js"></script>
-<script src="./quiz/index.js"></script>
+<script src="./core/cloud-config.js?v=37"></script>
+<script src="./core/realtime-room-adapter.js?v=37"></script>
+<script src="./core/cloud-sync.js?v=37"></script>
+<script src="./monopoly/board-data.js?v=37"></script>
+<script src="./monopoly/rules-engine.js?v=37"></script>
+<script src="./monopoly/net-sync.js?v=37"></script>
+<script src="./monopoly/scene-3d.js?v=37"></script>
+<script src="./monopoly/monopoly-ui.js?v=37"></script>
+<script src="./monopoly/index.js?v=37"></script>
+<script src="./life/life-data.js?v=37"></script>
+<script src="./life/life-engine.js?v=37"></script>
+<script src="./life/life-net-sync.js?v=37"></script>
+<script src="./life/life-scene-3d.js?v=37"></script>
+<script src="./life/life-ui.js?v=37"></script>
+<script src="./life/index.js?v=37"></script>
+<script src="./uno/uno-data.js?v=37"></script>
+<script src="./uno/uno-engine.js?v=37"></script>
+<script src="./uno/uno-net-sync.js?v=37"></script>
+<script src="./uno/uno-scene-3d.js?v=37"></script>
+<script src="./uno/uno-ui.js?v=37"></script>
+<script src="./uno/index.js?v=37"></script>
+<script src="./quiz/quiz-data.js?v=37"></script>
+<script src="./quiz/quiz-engine.js?v=37"></script>
+<script src="./quiz/quiz-net-sync.js?v=37"></script>
+<script src="./quiz/quiz-ui.js?v=37"></script>
+<script src="./quiz/index.js?v=37"></script>
 </body>
 </html>
