@@ -612,10 +612,10 @@ input:focus,textarea:focus,select:focus{border-color:var(--pr)}
 }
 .sg-pod-row.top{background:rgba(254,240,138,.2);border-color:#FEF08A}
 </style>
-<link rel="stylesheet" href="./monopoly/monopoly-styles.css?v=38">
-<link rel="stylesheet" href="./life/life-styles.css?v=38">
-<link rel="stylesheet" href="./uno/uno-styles.css?v=38">
-<link rel="stylesheet" href="./quiz/quiz-styles.css?v=38">
+<link rel="stylesheet" href="./monopoly/monopoly-styles.css?v=39">
+<link rel="stylesheet" href="./life/life-styles.css?v=39">
+<link rel="stylesheet" href="./uno/uno-styles.css?v=39">
+<link rel="stylesheet" href="./quiz/quiz-styles.css?v=39">
 </head>
 <body>
 <div id="app"></div>
@@ -716,12 +716,12 @@ const IC={
 const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[n]}"/></svg>`;
 const logoSvg=`<svg width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3.5 13.2 15 3.8l11.5 9.4v11.2c0 1.2-1 2.1-2.1 2.1H5.6c-1.2 0-2.1-.9-2.1-2.1V13.2Z" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><circle cx="11.2" cy="15.2" r="1.05" fill="#fff"/><circle cx="18.8" cy="15.2" r="1.05" fill="#fff"/><path d="M10.7 19c1.25 1.35 2.63 2 4.3 2s3.05-.65 4.3-2" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M24.2 4.8 26 2.9M26.2 8.2h2.5M21 2.8V.5" stroke="#B56CFF" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 
-const KEY='coinquilink_v38_state';
+const KEY='coinquilink_v39_state';
 window.CQL_STORAGE_KEY=KEY;
 window.AR=AR;
-// Pulizia incondizionata di tutte le vecchie chiavi e cache (addio Casa Aurora / vecchie case demo)
+// Pulizia incondizionata di tutte le vecchie chiavi e cache 
 try{
-  ['coinquilink_pro_v4','safehouse_pro_v3','coinquilink_cloud_house_v1','cql_v37_clean_done'].forEach(k=>localStorage.removeItem(k));
+  ['coinquilink_pro_v4','safehouse_pro_v3','coinquilink_cloud_house_v1','cql_v37_clean_done','coinquilink_v38_state','coinquilink_v38_cloud'].forEach(k=>localStorage.removeItem(k));
   if(typeof caches!=='undefined'){caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{});}
 }catch(_){}
 const H=36e5, D=24*H;
@@ -745,8 +745,6 @@ let S=(()=>{
   try{
     const raw=localStorage.getItem(KEY);
     const d=raw?JSON.parse(raw):null;
-    const isBad=d&&(String(d.house?.name||'').trim().toLowerCase()==='casa aurora'||(Array.isArray(d.members)&&['luca','marta','marco'].every(n=>d.members.some(m=>String(m?.name||'').trim().toLowerCase()===n))));
-    if(isBad){localStorage.removeItem(KEY);return {step:0,cbMode:false};}
     if(d&&typeof d.step==='number'){
       if(Array.isArray(d.chores))d.chores=d.chores.map(c=>normChore(c,d.cfg?.basePt||15));
       if(Array.isArray(d.tasks))d.tasks.forEach(t=>{if(!t.icon)t.icon='🧹';if(!t.pts)t.pts=d.cfg?.basePt||15;});
@@ -776,7 +774,7 @@ const getOrCreateDeviceProfile=()=>{
     const saved=JSON.parse(localStorage.getItem('cql_device_profile')||'null');
     const cur=(typeof me==='function'&&S?.members?.length&&S.step===3)?me():null;
     const typed=tmp?.o?.name?.trim();
-    const nm=typed||saved?.name||(cur?.name&&cur.name!=='Giulia'&&cur.name!=='Tu'?cur.name:'');
+    const nm=typed||saved?.name||(cur?.name&&cur.name!=='Tu'?cur.name:'');
     const sp=tmp?.o?.sp||saved?.sp||cur?.sp||'capybara';
     const ar=tmp?.o?.ar||saved?.ar||cur?.ar||'turbo';
     return {id:pid,name:nm||'Coinquilino',hasCustomName:!!nm,sp,ar};
@@ -1813,7 +1811,7 @@ function startNewWeek(){
 function resetAllAppData(){
   try{window.CQLCloud?.detach?.();}catch(_){}
   try{
-    ['coinquilink_v38_cloud','coinquilink_v38_state','coinquilink_cloud_house_v1','coinquilink_pro_v4','safehouse_pro_v3','coinquilink_sg_v1','cql_v37_clean_done'].forEach(k=>localStorage.removeItem(k));
+    ['coinquilink_v39_cloud','coinquilink_v39_state','coinquilink_v38_cloud','coinquilink_v38_state','coinquilink_cloud_house_v1','coinquilink_pro_v4','safehouse_pro_v3','coinquilink_sg_v1','cql_v37_clean_done'].forEach(k=>localStorage.removeItem(k));
   }catch(_){}
   tmp.o.hn='';
   tmp.o.join='';
@@ -2060,7 +2058,7 @@ function viewOnboarding(){
       <button class="b" onclick="if(!S.tasks||!S.tasks.length)rotTasks();S.step=3;svLocal();sfx('unlock');conf(25);render()">🚀 Entra nel Cerchio!</button>`;
   }
   return `<div class="hd">
-    <span class="brand">${logoSvg}Coinquilink</span>
+    <span class="brand">${logoSvg}Coinquilink <small>v39</small></span>
     <span class="sp"></span>
     <button class="sw-btn ${cb?'on':''}" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28);color:#fff" role="switch" aria-checked="${cb}" onclick="toggleColorblind()">
       <span>👁️ Daltonici</span>
@@ -2083,7 +2081,6 @@ async function createHouseFlow(){
   const nm=(o.name||'').trim()||(prof.hasCustomName?prof.name:'');
   if(!nm)return toast('Torna indietro e scrivi il tuo nome!');
   const houseName=(o.hn||'').trim()||('Casa di '+nm);
-  if(houseName.toLowerCase()==='casa aurora')return toast('Scegli un nome vero per il tuo Cerchio!');
 
   _circleBusy=true;
   const btn=document.getElementById('btnCreateCircle');
@@ -2104,14 +2101,14 @@ async function createHouseFlow(){
 
     toast('☁️ Salvataggio Cerchio online su Supabase…');
     if(!window.CQLCloud?.createHouseFromOnboarding){
-      S={step:1,cbMode:keepCb};
+      S={step:1,cbMode:keepCb};svLocal();
       render();
       return toast('❌ Modulo cloud non caricato: ricarica la pagina');
     }
     const created=await window.CQLCloud.createHouseFromOnboarding(code6);
     if(!created){
       // Resta su Step 1 con i dati inseriti — MAI tornare a una casa vecchia!
-      S={step:1,cbMode:keepCb};
+      S={step:1,cbMode:keepCb};svLocal();
       render();
       return;
     }
@@ -2123,7 +2120,7 @@ async function createHouseFlow(){
     render();
   }catch(err){
     console.error('[createHouseFlow]',err);
-    S={step:1,cbMode:!!S?.cbMode};
+    S={step:1,cbMode:!!S?.cbMode};svLocal();
     render();
     toast('❌ Errore creazione Cerchio: '+(err?.message||err));
   }finally{
@@ -2497,7 +2494,7 @@ function render(){
       <button class="ib" onclick="openSettings()" aria-label="Impostazioni">${ic('gear',19)}</button>
       <button class="ib ${cb?'cb-on':''}" onclick="toggleColorblind()" aria-label="Switch modalità daltonici" title="Modalità Daltonici">${ic('eye',18)}</button>
       <span class="sp"></span>
-      <span class="brand">${logoSvg}Coinquilink</span>
+      <span class="brand">${logoSvg}Coinquilink <small>v39</small></span>
       <span class="sp"></span>
       <button class="ib" onclick="openNotifications()" aria-label="Notifiche">
         ${ic('bell',19)}
@@ -3613,31 +3610,31 @@ render();
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="./core/cloud-config.js?v=38"></script>
-<script src="./core/realtime-room-adapter.js?v=38"></script>
-<script src="./core/cloud-sync.js?v=38"></script>
-<script src="./monopoly/board-data.js?v=38"></script>
-<script src="./monopoly/rules-engine.js?v=38"></script>
-<script src="./monopoly/net-sync.js?v=38"></script>
-<script src="./monopoly/scene-3d.js?v=38"></script>
-<script src="./monopoly/monopoly-ui.js?v=38"></script>
-<script src="./monopoly/index.js?v=38"></script>
-<script src="./life/life-data.js?v=38"></script>
-<script src="./life/life-engine.js?v=38"></script>
-<script src="./life/life-net-sync.js?v=38"></script>
-<script src="./life/life-scene-3d.js?v=38"></script>
-<script src="./life/life-ui.js?v=38"></script>
-<script src="./life/index.js?v=38"></script>
-<script src="./uno/uno-data.js?v=38"></script>
-<script src="./uno/uno-engine.js?v=38"></script>
-<script src="./uno/uno-net-sync.js?v=38"></script>
-<script src="./uno/uno-scene-3d.js?v=38"></script>
-<script src="./uno/uno-ui.js?v=38"></script>
-<script src="./uno/index.js?v=38"></script>
-<script src="./quiz/quiz-data.js?v=38"></script>
-<script src="./quiz/quiz-engine.js?v=38"></script>
-<script src="./quiz/quiz-net-sync.js?v=38"></script>
-<script src="./quiz/quiz-ui.js?v=38"></script>
-<script src="./quiz/index.js?v=38"></script>
+<script src="./core/cloud-config.js?v=39"></script>
+<script src="./core/realtime-room-adapter.js?v=39"></script>
+<script src="./core/cloud-sync.js?v=39"></script>
+<script src="./monopoly/board-data.js?v=39"></script>
+<script src="./monopoly/rules-engine.js?v=39"></script>
+<script src="./monopoly/net-sync.js?v=39"></script>
+<script src="./monopoly/scene-3d.js?v=39"></script>
+<script src="./monopoly/monopoly-ui.js?v=39"></script>
+<script src="./monopoly/index.js?v=39"></script>
+<script src="./life/life-data.js?v=39"></script>
+<script src="./life/life-engine.js?v=39"></script>
+<script src="./life/life-net-sync.js?v=39"></script>
+<script src="./life/life-scene-3d.js?v=39"></script>
+<script src="./life/life-ui.js?v=39"></script>
+<script src="./life/index.js?v=39"></script>
+<script src="./uno/uno-data.js?v=39"></script>
+<script src="./uno/uno-engine.js?v=39"></script>
+<script src="./uno/uno-net-sync.js?v=39"></script>
+<script src="./uno/uno-scene-3d.js?v=39"></script>
+<script src="./uno/uno-ui.js?v=39"></script>
+<script src="./uno/index.js?v=39"></script>
+<script src="./quiz/quiz-data.js?v=39"></script>
+<script src="./quiz/quiz-engine.js?v=39"></script>
+<script src="./quiz/quiz-net-sync.js?v=39"></script>
+<script src="./quiz/quiz-ui.js?v=39"></script>
+<script src="./quiz/index.js?v=39"></script>
 </body>
 </html>

@@ -1,40 +1,25 @@
 (function (root) {
-  const HOUSE_META_KEY = 'coinquilink_v38_cloud';
+  const HOUSE_META_KEY = 'coinquilink_v39_cloud';
   const LEGACY_KEYS = [
     'coinquilink_cloud_house_v1',
     'coinquilink_pro_v4',
     'safehouse_pro_v3',
-    'cql_v37_clean_done'
+    'cql_v37_clean_done',
+    'coinquilink_v38_cloud',
+    'coinquilink_v38_state'
   ];
 
-  // Pulizia totale e incondizionata di tutte le vecchie chiavi (Casa Aurora / Luca, Marta, Marco)
+  // Pulizia totale e incondizionata di tutte le vecchie chiavi
   try {
     for (const k of LEGACY_KEYS) localStorage.removeItem(k);
   } catch (_) {}
 
   function getStorageKey() {
-    return root.CQL_STORAGE_KEY || 'coinquilink_v38_state';
-  }
-
-  function isForbiddenDemoHouse(st, houseName) {
-    const nm = String(houseName || st?.house?.name || '').trim().toLowerCase();
-    if (nm === 'casa aurora') return true;
-    if (Array.isArray(st?.members)) {
-      const names = st.members.map(m => String(m?.name || '').trim().toLowerCase());
-      if (['luca', 'marta', 'marco'].every(x => names.includes(x))) return true;
-    }
-    return false;
+    return root.CQL_STORAGE_KEY || 'coinquilink_v39_state';
   }
 
   let cloudMeta = (() => {
-    try {
-      const m = JSON.parse(localStorage.getItem(HOUSE_META_KEY) || 'null');
-      if (m && String(m.name || '').trim().toLowerCase() === 'casa aurora') {
-        localStorage.removeItem(HOUSE_META_KEY);
-        return null;
-      }
-      return m;
-    } catch (_) { return null; }
+    try { return JSON.parse(localStorage.getItem(HOUSE_META_KEY) || 'null'); } catch (_) { return null; }
   })();
 
   let sb = null;
@@ -209,12 +194,10 @@
 
   // Aggiornamento sicuro senza colonne opzionali (usa solo name, state_json, version)
   async function casUpdate(houseId, mutate) {
-    let lastRow = null;
     for (let i = 0; i < 4; i++) {
       const { data: row, error } = await sb.from('houses').select('*').eq('id', houseId).maybeSingle();
       if (error) throw new Error(error.message);
       if (!row) throw new Error('Cerchio non trovato su Supabase');
-      lastRow = row;
 
       const next = mutate(clone(row.state_json || {}));
       const payload = {
@@ -231,21 +214,7 @@
       await new Promise(res => setTimeout(res, 120 + Math.random() * 200));
     }
 
-    // Fallback diretto su id senza vincolo di version
-    if (lastRow) {
-      const next = mutate(clone(lastRow.state_json || {}));
-      const payload = {
-        name: next.house?.name || lastRow.name,
-        state_json: next,
-        version: (Number(lastRow.version) || 0) + 1
-      };
-      const { data, error: e3 } = await sb.from('houses').update(payload).eq('id', houseId).select();
-      if (e3) throw new Error(e3.message);
-      if (Array.isArray(data) && data.length > 0) return data[0];
-      const { data: reread } = await sb.from('houses').select('*').eq('id', houseId).maybeSingle();
-      if (reread) return reread;
-    }
-    throw new Error('Permessi UPDATE su Supabase (tabella houses) negati o conflitto');
+    throw new Error('UPDATE su houses rifiutato: controlla le policy RLS (houses-rls.sql) e riprova');
   }
 
   function broadcastHouseRow(row) {
@@ -263,7 +232,6 @@
     pushQueue = pushQueue.then(async () => {
       const id = cloudMeta?.houseId, S = root.__CQL_GET_STATE?.();
       if (!sb || !id || !S?.members?.length) return;
-      if (isForbiddenDemoHouse(S, S.house?.name)) return;
       if (await uploadInlinePhotos(S)) root.__CQL_SAVE_LOCAL_ONLY?.();
       const local = shared(S);
       if (base && same(local, base)) return;
@@ -340,11 +308,7 @@
 
   function applyRemoteHouseRow(row, { force = false, since = null } = {}) {
     if (!row?.state_json?.members?.length) return false;
-    if (isForbiddenDemoHouse(row.state_json, row.name)) {
-      detach();
-      root.__CQL_RESET_TO_ONBOARDING?.();
-      return false;
-    }
+    if (!cloudMeta || row.id !== cloudMeta.houseId) return false; // mai ripristinare un Cerchio precedente
     const rowVer = Number(row.version) || 0;
     if (!force && rowVer > 0 && rowVer <= lastSyncedVersion) return false;
     lastSyncedVersion = Math.max(lastSyncedVersion, rowVer);
@@ -453,6 +417,11 @@
       root.__CQL_ROT_TASKS?.();
     }
 
+    detach();
+    const me = S.members.find(m => m.id === S.me) || S.members[0];
+    S.members = [me];
+    S.me = me.id;
+
     let code = (preferredCode && /^[A-Z0-9]{6}$/.test(preferredCode)) ? preferredCode : genInviteCode();
     let data = null;
     let error = null;
@@ -486,6 +455,7 @@
 
     if (error || !data) {
       console.error('[CQLCloud] Insert Cerchio error:', error);
+      if (S.house) S.house.code = '';
       showError('Impossibile creare il Cerchio su Supabase: ' + (error?.message || 'errore di rete'));
       return null;
     }
@@ -583,11 +553,6 @@
       showError('Nessun Cerchio trovato con il codice ' + code);
       return false;
     }
-    if (isForbiddenDemoHouse(data.state_json, data.name)) {
-      showError('Questo era un vecchio Cerchio demo disattivato. Creane uno nuovo!');
-      return false;
-    }
-
     const prof = overrideProf || root.__CQL_GET_MY_PROFILE();
     const known = data.state_json?.members?.some(m => m.id === prof.id);
     if (!known && !overrideProf) {
@@ -612,6 +577,7 @@
       return false;
     }
 
+    detach();
     cloudMeta = { houseId: row.id, inviteCode: row.invite_code, name: row.name };
     persistMeta();
     base = null;
@@ -727,12 +693,12 @@
     badgeEl.classList.remove('online', 'ready');
     if (cloudMeta?.inviteCode && configured) {
       badgeEl.classList.add('online');
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ ${cloudMeta.inviteCode} · v38</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ ${cloudMeta.inviteCode} · v39</span>`;
     } else if (configured) {
       badgeEl.classList.add('ready');
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Cerchi · v38</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Cerchi · v39</span>`;
     } else {
-      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Setup · v38</span>`;
+      badgeEl.innerHTML = `<span class="cql-cloud-dot"></span><span>☁️ Setup · v39</span>`;
     }
   }
 
@@ -748,6 +714,8 @@
       ispettore: { emoji: '📸', name: 'Ispettore' }
     };
   }
+
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
   function openInviteJoinModal(houseRow) {
     ensureStyles();
@@ -767,15 +735,15 @@
     wrap.innerHTML = `
       <div class="cql-cloud-card">
         <div class="cql-cloud-head">
-          <h3>⭕ Invito in ${houseRow.name || 'Cerchio'}</h3>
+          <h3>⭕ Invito in ${esc(houseRow.name || 'Cerchio')}</h3>
           <button class="cql-cloud-x" id="cql-close-m">✕</button>
         </div>
         <div class="cql-cloud-box">
-          Sei stato invitato nel Cerchio <b>${houseRow.name || 'Coinquilink'}</b>
+          Sei stato invitato nel Cerchio <b>${esc(houseRow.name || 'Coinquilink')}</b>
           (codice <b style="color:#34D399">${houseRow.invite_code}</b>)<br>
-          <span style="color:#94A3B8;font-size:12px">Già dentro: ${memberNames}</span>
+          <span style="color:#94A3B8;font-size:12px">Già dentro: ${esc(memberNames)}</span>
         </div>
-        <input class="cql-cloud-in" id="cql-inv-name" placeholder="Scrivi il tuo nome" value="${prof.hasCustomName ? prof.name : ''}">
+        <input class="cql-cloud-in" id="cql-inv-name" placeholder="Scrivi il tuo nome" value="${esc(prof.hasCustomName ? prof.name : '')}">
         <div class="cql-sp-grid">
           ${pets.map(([id, lbl]) => `<button type="button" class="cql-sp-btn ${pickedSp === id ? 'on' : ''}" data-sp="${id}">${lbl}</button>`).join('')}
         </div>
@@ -828,7 +796,7 @@
     } else if (cloudMeta?.inviteCode) {
       bodyHtml = `
         <div class="cql-cloud-box">
-          <div style="text-align:center;color:#94A3B8;font-size:12px">Cerchio online sincronizzato · <b>${cloudMeta.name || ''}</b></div>
+          <div style="text-align:center;color:#94A3B8;font-size:12px">Cerchio online sincronizzato · <b>${esc(cloudMeta.name || '')}</b></div>
           <div class="cql-cloud-code">${cloudMeta.inviteCode}</div>
           <div style="text-align:center;font-size:12px;color:#CBD5E1">
             Manda il link o il codice ai coinquilini per farli entrare subito nel tuo Cerchio:
@@ -862,7 +830,7 @@
     wrap.innerHTML = `
       <div class="cql-cloud-card">
         <div class="cql-cloud-head">
-          <h3>⭕ Cerchio Online (v38)</h3>
+          <h3>⭕ Cerchio Online (v39)</h3>
           <button class="cql-cloud-x" id="cql-close-m">✕</button>
         </div>
         ${warnMsg ? `<div style="color:#FCA5A5;font-size:12px">${warnMsg}</div>` : ''}
@@ -969,9 +937,7 @@
           if (error) {
             showError('Errore Supabase: ' + error.message);
           } else if (data) {
-            if (isForbiddenDemoHouse(data.state_json, data.name)) {
-              showError('Vecchio Cerchio demo scaduto: creane uno nuovo!');
-            } else {
+            {
               const prof = root.__CQL_GET_MY_PROFILE?.();
               const alreadyIn = Array.isArray(data.state_json?.members) && data.state_json.members.some(m => m.id === prof?.id);
               if (alreadyIn) {
@@ -986,10 +952,7 @@
         } else if (cloudMeta?.houseId) {
           const { data, error } = await sb.from('houses').select('*').eq('id', cloudMeta.houseId).maybeSingle();
           if (data) {
-            if (isForbiddenDemoHouse(data.state_json, data.name)) {
-              detach();
-              root.__CQL_RESET_TO_ONBOARDING?.();
-            } else {
+            {
               applyRemoteHouseRow(data, { force: true });
               await subscribeToHouse(data.id);
             }
