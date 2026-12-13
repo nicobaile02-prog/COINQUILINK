@@ -744,7 +744,6 @@ let S=(()=>{
       if(Array.isArray(d.chores))d.chores=d.chores.map(c=>normChore(c,d.cfg?.basePt||15));
       if(Array.isArray(d.tasks))d.tasks.forEach(t=>{if(!t.icon)t.icon='🧹';if(!t.pts)t.pts=d.cfg?.basePt||15;});
       if(typeof d.cbMode!=='boolean')d.cbMode=!!d.pat;
-      if(d.house?.code&&/^SAFE-/i.test(d.house.code))d.house.code=d.house.code.replace(/^SAFE-/i,'COIN-');
       return d;
     }
   }catch(e){}
@@ -778,6 +777,7 @@ const getOrCreateDeviceProfile=()=>{
 };
 window.__CQL_ROT_TASKS=()=>{if(typeof rotTasks==='function')rotTasks();};
 window.__CQL_GET_STATE=()=>S;
+function cqlAdapter(g,id){const a=window.CQLCloud?.createRoomAdapter(g,id)||null;window.CQLCloudCore?.showTransport(a?null:'🟠 Fallback PeerJS');return a;}
 window.__CQL_GET_MY_PROFILE=getOrCreateDeviceProfile;
 window.__CQL_SAVE_LOCAL_ONLY=svLocal;
 window.__CQL_APPLY_STATE=(incoming)=>{S=incoming;svLocal();if(typeof window.render==='function')window.render();};
@@ -996,43 +996,7 @@ function makeDemoCanvas(sp,title){
     im.src=IMG[sp+'_p']||IMG[sp];
   });
 }
-function demo(){
-  const o=tmp.o;
-  const keepCb=!!S.cbMode;
-  S={step:3,cbMode:keepCb};
-  const g=mk(o.name.trim()||'Giulia',o.sp,o.ar);
-  const used=[o.sp];
-  const pick=pref=>{if(!used.includes(pref)){used.push(pref);return pref;}const alt=Object.keys(SP).find(s=>!used.includes(s))||'capybara';used.push(alt);return alt;};
-  const m2=mk('Luca',pick('capybara'),'bro');
-  const m3=mk('Marta',pick('axolotl'),'ispettore');
-  const m4=mk('Marco',pick('shiba_inu'),'paciere');
-  S.members=[g,m2,m3,m4];
-  S.me=g.id;
-  initHouse(o.hn||'Casa Aurora',o.rw||'Pizza del venerdì insieme',o.rwIc||'🍕',CH_DEFAULT,'COIN-'+Math.floor(1000+Math.random()*9000));
-  rotTasks();
-
-  g.us=15;g.monthPt=45;g.done=1;
-  m2.us=25;m2.monthPt=60;m2.done=2;m2.rescues=1;
-  m3.us=15;m3.monthPt=40;m3.done=1;m3.apprGiven=2;
-  m4.us=5;m4.monthPt=25;m4.done=0;
-
-  S.tasks[0].who=g.id; S.tasks[0].st='todo';
-  S.tasks[1].who=m2.id; S.tasks[1].st='ok'; S.tasks[1].ptsGiven=20;
-  S.tasks[2].who=m3.id; S.tasks[2].st='pend'; S.tasks[2].ptsGiven=10; S.tasks[2].note='Tutta differenziata!';
-  S.tasks[3].who=m4.id; S.tasks[3].st='todo';
-  S.tasks[4].who=g.id; S.tasks[4].st='ok'; S.tasks[4].ptsGiven=15;
-  S.tasks[5].who=m2.id; S.tasks[5].st='todo';
-
-  S.pairs[[g.id,m3.id].sort().join('|')]=3;
-  tab='home';
-  sv();
-  render();
-  makeDemoCanvas(m3.sp,'Spazzatura portata fuori!').then(ph=>{
-    const t=S.tasks.find(x=>x.st==='pend');
-    if(t){t.ph=ph;sv();render();}
-  });
-  toast('Casa Demo caricata! Completa "Pulire il bagno" per vedere il Cerchio salire 🚀');
-}
+function demo(){toast('Demo rimossa: crea una casa o usa un invito');}
 
 /* ---------- CERCHIO DI CONTENIMENTO ACCESSIBILE ---------- */
 const pol=(a,r)=>[100+r*Math.cos(a),100+r*Math.sin(a)];
@@ -1809,16 +1773,14 @@ const copyTxt=t=>{
   else toast(t);
 };
 const inviteLink=()=>{
-  const cloudCode=window.CQLCloud?.getInviteCode?.();
-  const code=cloudCode||S?.house?.code||'';
-  const base=(location.origin&&location.origin!=='null'?location.origin+location.pathname:'https://coinquilink.app/');
-  return `${base}?joinHouse=${code}`;
+  const code=window.CQLCloud?.getInviteCode?.();
+  return code?`${location.origin}${location.pathname}?joinHouse=${code}`:'';
 };
 async function copyHouseInvite(asLink=true){
   if(window.CQLCloud?.ensureCloudHouseForCopy){
     await window.CQLCloud.ensureCloudHouseForCopy();
   }
-  const code=window.CQLCloud?.getInviteCode?.()||S?.house?.code||'';
+  const code=window.CQLCloud?.getInviteCode?.();
   if(!code)return toast('Crea prima una casa online');
   copyTxt(asLink?inviteLink():code);
 }
@@ -1905,7 +1867,6 @@ function openSettings(){
       <button class="b2" style="width:100%" onclick="triggerPwaInstall()">📲 ${isPwaInstalled()?'App già installata ✓':'Installa App su Smartphone'}</button>
       <button class="b2" style="width:100%" onclick="addMemberSim()">➕ Simula ingresso coinquilino (${S.members.length}/6)</button>
       <button class="b2" style="width:100%" onclick="startNewWeek()">🔄 Ruota faccende (Nuova Settimana)</button>
-      <button class="b2" style="width:100%" onclick="demo();cls()">🏠 Ricarica Casa Demo (4 coinquilini)</button>
       <button class="b b-err" onclick="localStorage.removeItem(KEY);localStorage.removeItem(LEGACY_KEY);S={step:0,cbMode:false};tab='home';cls();toast('Dati azzerati')">🗑️ Reset completo &amp; Onboarding</button>
     </div>
   `,'settings');
@@ -2028,7 +1989,7 @@ function viewOnboarding(){
         </button>`).join('')}
       </div>
       <button class="b" onclick="if(!tmp.o.name.trim())return toast('Scrivi prima il tuo nome!');S.step=1;render()">Avanti →</button>
-      <button class="b2" style="width:100%;margin-top:8px" onclick="demo()">🚀 Salta e apri Casa Demo (4 coinquilini)</button>`;
+      `;
   }else if(st===1){
     body=`
       <div class="r" style="margin-bottom:8px">
@@ -2117,6 +2078,8 @@ async function createHouseFlow(){
   const nm=(o.name||'').trim()||prof.name||'Tu';
   prof.name=nm; prof.sp=o.sp; prof.ar=o.ar;
   try{localStorage.setItem('cql_device_profile',JSON.stringify(prof));}catch(_){}
+  const prev=S;
+  window.CQLCloud?.detach?.();
   const g=mk(nm,o.sp,o.ar);
   g.id=prof.id;
   const keepCb=!!S.cbMode;
@@ -2127,14 +2090,10 @@ async function createHouseFlow(){
   svLocal();
   render();
   toast('☁️ Creazione casa online su Supabase…');
-  if(window.CQLCloud?.createHouseFromOnboarding){
-    const created=await window.CQLCloud.createHouseFromOnboarding(code6);
-    if(created&&created.invite_code){
-      S.house.code=created.invite_code;
-      svLocal();
-      toast(`✅ Casa online pronta! Codice: ${created.invite_code}`);
-    }
-  }
+  const created=await window.CQLCloud?.createHouseFromOnboarding(code6);
+  if(!created){S=prev;svLocal();render();alert('Casa NON creata su Supabase. Controlla la connessione e riprova.');return;}
+  S.house.code=created.invite_code;svLocal();
+  toast(`✅ Casa online pronta! Codice: ${created.invite_code}`);
   render();
 }
 async function joinHouseFlow(){
@@ -2151,7 +2110,8 @@ async function joinHouseFlow(){
   if(!code||code.length<4)return toast('Inserisci un codice casa a 6 caratteri (es. K7M9P2)');
   const o=tmp.o;
   const prof=getOrCreateDeviceProfile();
-  const nm=(o.name||'').trim()||prof.name||'Coinquilino';
+  const nm=(o.name||'').trim()||(prof.hasCustomName?prof.name:'');
+  if(!nm)return toast('Scrivi prima il tuo nome');
   prof.name=nm; prof.sp=o.sp; prof.ar=o.ar;
   try{localStorage.setItem('cql_device_profile',JSON.stringify(prof));}catch(_){}
   toast('☁️ Ricerca casa '+code+' su Supabase…');
@@ -2572,7 +2532,9 @@ async function triggerPwaInstall(){
 
 if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+    let had=!!navigator.serviceWorker.controller,done=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload();}had=true;});
+    navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
   });
 }
 
@@ -3398,7 +3360,7 @@ render();
         token: u?.sp || 'pinguino',
         colorblind: !!S?.cbMode,
         roomCode: roomCode || undefined,
-        customAdapter: window.CQLCloud?.createRoomAdapter('monopoly', u?.id || prof.id) || null,
+        customAdapter: cqlAdapter('monopoly', u?.id || prof.id),
         onSfx: (n)=>{ if(typeof sfx==='function') sfx(n); }
       });
     },
@@ -3416,7 +3378,7 @@ render();
         token: u?.sp || 'rossa',
         colorblind: !!S?.cbMode,
         roomCode: roomCode || undefined,
-        customAdapter: window.CQLCloud?.createRoomAdapter('life', u?.id || prof.id) || null,
+        customAdapter: cqlAdapter('life', u?.id || prof.id),
         onSfx: (n)=>{ if(typeof sfx==='function') sfx(n); }
       });
     },
@@ -3434,7 +3396,7 @@ render();
         token: u?.sp || 'pinguino',
         colorblind: !!S?.cbMode,
         roomCode: roomCode || undefined,
-        customAdapter: window.CQLCloud?.createRoomAdapter('uno', u?.id || prof.id) || null,
+        customAdapter: cqlAdapter('uno', u?.id || prof.id),
         onSfx: (n)=>{ if(typeof sfx==='function') sfx(n); }
       });
     },
@@ -3453,7 +3415,7 @@ render();
         colorblind: !!S?.cbMode,
         roomCode: extra.roomCode || undefined,
         tvMode: !!extra.tvMode,
-        customAdapter: window.CQLCloud?.createRoomAdapter('quiz', u?.id || prof.id) || null,
+        customAdapter: cqlAdapter('quiz', u?.id || prof.id),
         onSfx: (n)=>{ if(typeof sfx==='function') sfx(n); }
       });
     },
