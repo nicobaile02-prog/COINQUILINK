@@ -204,6 +204,18 @@
       this.scheduleAI();
     }
 
+    // Messaggi online uno alla volta: niente animazioni sovrapposte né mosse scartate
+    _inOrder(job) {
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      const run = async () => {
+        for (let i = 0; i < 600 && this.busy; i++) await sleep(100);
+        await job();
+      };
+      this._netQueue = (this._netQueue || Promise.resolve())
+        .then(() => Promise.race([run(), sleep(90000)]))
+        .catch(e => console.error('[online]', e));
+    }
+
     handleNetMessage(msg, fromPeer) {
       if (msg.type === 'JOIN_HELLO' && this.lobby.isHost) {
         const idx = this.lobby.players.findIndex(p => p.id === msg.player.id);
@@ -222,8 +234,9 @@
         return;
       }
       if (msg.type === 'LOBBY_SYNC') { this.lobby.players = msg.players; this.render(); return; }
-      if (msg.type === 'ACTION_REQ' && this.lobby.isHost) { this.executeAuthoritative(msg.action); return; }
-      if (msg.type === 'STATE_SYNC') { this.applySnapshot(msg.state, msg.events); }
+      if (msg.type === 'ACTION_REQ' && this.lobby.isHost) { if (msg.action.type === 'CALL_UNO' || msg.action.type === 'CONTEST_UNO') this.executeAuthoritative(msg.action);
+        else this._inOrder(() => this.executeAuthoritative(msg.action)); return; }
+      if (msg.type === 'STATE_SYNC') { this._inOrder(() => this.applySnapshot(msg.state, msg.events)); }
     }
 
     async submitAction(action) {
@@ -246,8 +259,13 @@
       this.busy = true;
       this.engine.loadState(state);
       this.render();
-      await this.playEvents(events, state);
-      this.busy = false;
+      try {
+        await this.playEvents(events, state);
+      } catch (e) {
+        console.error('[online] animazione', e);
+      } finally {
+        this.busy = false;
+      }
       if (state.phase === 'CHOOSE_COLOR' && this.engine.getActivePlayer()?.id === this.localId && !this.ui.pickingWild3D) {
         this.openWildColorPicker3D(state.pendingWildCardId, false);
       }

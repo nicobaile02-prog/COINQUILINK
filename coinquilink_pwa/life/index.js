@@ -168,6 +168,18 @@
       this.scheduleAI();
     }
 
+    // Messaggi online uno alla volta: niente animazioni sovrapposte né mosse scartate
+    _inOrder(job) {
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      const run = async () => {
+        for (let i = 0; i < 600 && this.busy; i++) await sleep(100);
+        await job();
+      };
+      this._netQueue = (this._netQueue || Promise.resolve())
+        .then(() => Promise.race([run(), sleep(90000)]))
+        .catch(e => console.error('[online]', e));
+    }
+
     handleNetMessage(msg, fromPeer) {
       if (msg.type === 'JOIN_HELLO' && this.lobby.isHost) {
         const idx = this.lobby.players.findIndex(p => p.id === msg.player.id);
@@ -186,8 +198,8 @@
         return;
       }
       if (msg.type === 'LOBBY_SYNC') { this.lobby.players = msg.players; if (msg.selectedMap) { this.lobby.selectedMap = normalizeMapId(msg.selectedMap); this.scene.setMapTheme?.(this.lobby.selectedMap); } this.render(); return; }
-      if (msg.type === 'ACTION_REQ' && this.lobby.isHost) { this.executeAuthoritative(msg.action); return; }
-      if (msg.type === 'STATE_SYNC') { this.applySnapshot(msg.state, msg.events, true); }
+      if (msg.type === 'ACTION_REQ' && this.lobby.isHost) { this._inOrder(() => this.executeAuthoritative(msg.action)); return; }
+      if (msg.type === 'STATE_SYNC') { this._inOrder(() => this.applySnapshot(msg.state, msg.events, true)); }
     }
 
     async submitAction(action) {
@@ -203,12 +215,15 @@
         this.busy = true;
         this.render();
         this.onSfx?.('approve');
-        const rolled = await this.scene.spinWheel(null);
-        action = { ...action, spin: rolled };
-        const snap = this.engine.dispatch(action);
-        if (!this.lobby.vsAI) this.net.broadcast({ type: 'STATE_SYNC', state: snap.state, events: snap.events });
-        await this.playEvents(snap.events, snap.state, false);
-        this.busy = false;
+        try {
+          const rolled = await this.scene.spinWheel(null);
+          action = { ...action, spin: rolled };
+          const snap = this.engine.dispatch(action);
+          if (!this.lobby.vsAI) this.net.broadcast({ type: 'STATE_SYNC', state: snap.state, events: snap.events });
+          await this.playEvents(snap.events, snap.state, false);
+        } finally {
+          this.busy = false;
+        }
         this.render();
         this.scheduleAI();
         return;
@@ -224,9 +239,15 @@
       this.busy = true;
       this.engine.loadState(state);
       if (state.mapId && state.mapId !== this.lobby.selectedMap) { this.lobby.selectedMap = normalizeMapId(state.mapId); this.scene.setMapTheme?.(this.lobby.selectedMap); }
+      if (state.phase !== 'ACTION_MODAL') this.ui.closeActionModal?.();
       this.render();
-      await this.playEvents(events, state, animateWheel);
-      this.busy = false;
+      try {
+        await this.playEvents(events, state, animateWheel);
+      } catch (e) {
+        console.error('[online] animazione', e);
+      } finally {
+        this.busy = false;
+      }
       this.render();
     }
 

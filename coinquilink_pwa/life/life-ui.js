@@ -43,7 +43,14 @@
       setTimeout(() => badge.remove(), 1450);
     }
 
+    closeActionModal() {
+      const done = this._actionDone;
+      this._actionDone = null;
+      done?.();
+    }
+
     showActionModal(card, { autoCloseMs = 0, showButton = true, waitText = '' } = {}) {
+      this.closeActionModal();
       return new Promise(resolve => {
         const isGain = (card.delta || 0) >= 0;
         const wrap = document.createElement('div');
@@ -66,6 +73,7 @@
         this.modalEl.appendChild(wrap);
 
         const done = () => { wrap.remove(); resolve(); };
+        this._actionDone = done;
         const btn = wrap.querySelector('#gl-act-ok');
         if (btn) btn.onclick = done;
         if (autoCloseMs > 0) setTimeout(done, autoCloseMs);
