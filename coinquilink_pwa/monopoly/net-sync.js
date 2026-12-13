@@ -44,12 +44,16 @@
   }
 
   function getShareableLink(code) {
+    if (root.CQLCloudCore?.getGameInviteUrl) {
+      return root.CQLCloudCore.getGameInviteUrl('monopoly', code);
+    }
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set('monopolyRoom', code);
+      url.searchParams.set('game', 'monopoly');
+      url.searchParams.set('room', String(code || '').trim().toUpperCase());
       return url.toString();
     } catch (_) {
-      return `?monopolyRoom=${code}`;
+      return `?game=monopoly&room=${String(code || '').trim().toUpperCase()}`;
     }
   }
 

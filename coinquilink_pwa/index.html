@@ -1804,8 +1804,10 @@ const copyTxt=t=>{
   else toast(t);
 };
 const inviteLink=()=>{
+  const cloudCode=window.CQLCloud?.getInviteCode?.();
+  const code=cloudCode||S?.house?.code||'';
   const base=(location.origin&&location.origin!=='null'?location.origin+location.pathname:'https://coinquilink.app/');
-  return `${base}?invite=${S.house.code}`;
+  return cloudCode?`${base}?joinHouse=${code}`:`${base}?invite=${code}`;
 };
 
 function openSwitcher(){
@@ -2052,8 +2054,8 @@ function viewOnboarding(){
           </div>`
         :`<div class="c lav">
             <b>Entra nel Cerchio di una casa</b>
-            <p class="mu sm" style="margin:4px 0 10px">Incolla il codice (es. <b>COIN-4821</b>) o il link ricevuto dai coinquilini.</p>
-            <input placeholder="COIN-XXXX oppure link completo" value="${esc(o.join)}" oninput="tmp.o.join=this.value">
+            <p class="mu sm" style="margin:4px 0 10px">Incolla il <b>codice casa</b> o il <b>link d'invito</b> ricevuto dai tuoi coinquilini.</p>
+            <input placeholder="Codice casa o link invito" value="${esc(o.join)}" oninput="tmp.o.join=this.value">
           </div>
           <div class="g2" style="margin-top:12px">
             <button class="b2" onclick="S.step=0;render()">← Indietro</button>
@@ -2090,28 +2092,56 @@ function viewOnboarding(){
   </div><div class="sheet">${body}</div>`;
 }
 
-function createHouseFlow(){
+async function createHouseFlow(){
   const o=tmp.o;
-  const g=mk(o.name.trim()||'Tu',o.sp,o.ar);
+  const prof=getOrCreateDeviceProfile();
+  const nm=(o.name||'').trim()||prof.name||'Tu';
+  prof.name=nm; prof.sp=o.sp; prof.ar=o.ar;
+  const g=mk(nm,o.sp,o.ar);
+  g.id=prof.id;
   const keepCb=!!S.cbMode;
+  const fallbackCode='COIN-'+Math.floor(1000+Math.random()*9000);
   S={step:2,members:[g],me:g.id,cbMode:keepCb};
-  initHouse(o.hn.trim()||'La nostra Casa',o.rw.trim()||'Pizza del venerdì',o.rwIc||'🍕',o.chores,'COIN-'+Math.floor(1000+Math.random()*9000));
-  sv();render();
+  initHouse((o.hn||'').trim()||'La nostra Casa',(o.rw||'').trim()||'Pizza del venerdì',o.rwIc||'🍕',o.chores,fallbackCode);
+  svLocal();
+  if(window.CQLCloud?.createHouseFromOnboarding){
+    await window.CQLCloud.createHouseFromOnboarding();
+  }else{
+    window.CQLCloud?.onLocalSave?.();
+  }
+  render();
 }
-function joinHouseFlow(){
-  const match=tmp.o.join.match(/(?:COIN|SAFE)-[A-Z0-9]{4}/i);
-  if(!match)return toast('Codice non valido! Usa formato COIN-1234');
+async function joinHouseFlow(){
+  const raw=(tmp.o.join||'').trim();
+  let extracted=raw;
+  try{
+    if(raw.includes('http')||raw.includes('?')){
+      const q=raw.includes('?')?raw.slice(raw.indexOf('?')):'';
+      const sp=new URLSearchParams(q);
+      extracted=sp.get('joinHouse')||sp.get('invite')||sp.get('code')||raw;
+    }
+  }catch(_){}
+  const code=String(extracted||'').trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');
+  if(!code||code.length<4)return toast('Inserisci un codice casa valido (es. ABC123)');
   const o=tmp.o;
-  const g=mk(o.name.trim()||'Tu',o.sp,o.ar);
-  const used=[o.sp];
-  const pick=p=>{if(!used.includes(p)){used.push(p);return p;}const a=Object.keys(SP).find(s=>!used.includes(s))||'capybara';used.push(a);return a;};
+  const prof=getOrCreateDeviceProfile();
+  const nm=(o.name||'').trim()||prof.name||'Coinquilino';
+  prof.name=nm; prof.sp=o.sp; prof.ar=o.ar;
+  const g=mk(nm,o.sp,o.ar);
+  g.id=prof.id;
   const keepCb=!!S.cbMode;
-  S={step:3,members:[g,mk('Luca',pick('capybara'),'bro'),mk('Marta',pick('axolotl'),'ispettore'),mk('Marco',pick('shiba_inu'),'paciere')],me:g.id,cbMode:keepCb};
-  initHouse('Casa Aurora','Pizza del venerdì insieme','🍕',CH_DEFAULT,match[0].toUpperCase());
-  S.members[1].us=15;S.members[1].done=1;
-  S.members[2].us=10;
-  rotTasks();sv();sfx('unlock');conf(25);render();
-  toast('Benvenuto nel Cerchio di Casa Aurora! 🎉');
+  S={step:3,members:[g],me:g.id,cbMode:keepCb};
+  initHouse('Casa Condivisa','Pizza del venerdì insieme','🍕',CH_DEFAULT,code);
+  svLocal();
+  if(window.CQLCloud?.joinCloudHouse){
+    const ok=await window.CQLCloud.joinCloudHouse(code);
+    if(ok){
+      sfx('unlock');conf(25);render();
+      return;
+    }
+    return;
+  }
+  sfx('unlock');conf(25);render();
 }
 
 

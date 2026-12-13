@@ -41,12 +41,16 @@
   }
 
   function getShareableLink(code) {
+    if (root.CQLCloudCore?.getGameInviteUrl) {
+      return root.CQLCloudCore.getGameInviteUrl('uno', code);
+    }
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set('unoRoom', code);
+      url.searchParams.set('game', 'uno');
+      url.searchParams.set('room', String(code || '').trim().toUpperCase());
       return url.toString();
     } catch (_) {
-      return `?unoRoom=${code}`;
+      return `?game=uno&room=${String(code || '').trim().toUpperCase()}`;
     }
   }
 

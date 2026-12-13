@@ -41,12 +41,16 @@
   }
 
   function getShareableLink(code) {
+    if (root.CQLCloudCore?.getGameInviteUrl) {
+      return root.CQLCloudCore.getGameInviteUrl('life', code);
+    }
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set('lifeRoom', code);
+      url.searchParams.set('game', 'life');
+      url.searchParams.set('room', String(code || '').trim().toUpperCase());
       return url.toString();
     } catch (_) {
-      return `?lifeRoom=${code}`;
+      return `?game=life&room=${String(code || '').trim().toUpperCase()}`;
     }
   }
 

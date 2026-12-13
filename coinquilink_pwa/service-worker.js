@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coinquilink-pwa-v29';
+const CACHE_NAME = 'coinquilink-pwa-v30';
 const CORE_ASSETS = [
   './',
   './index.html',

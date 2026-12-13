@@ -42,14 +42,18 @@
   }
 
   function buildQuizUrl(param, code) {
+    const clean = String(code || '').trim().toUpperCase();
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('quizRoom');
       url.searchParams.delete('quizTV');
-      url.searchParams.set(param, code);
+      url.searchParams.set('game', 'quiz');
+      url.searchParams.set('room', clean);
+      if (param === 'quizTV') url.searchParams.set('tv', '1');
+      else url.searchParams.delete('tv');
       return url.toString();
     } catch (_) {
-      return `${window.location.origin || ''}${window.location.pathname || ''}?${param}=${code}`;
+      return `?game=quiz&room=${clean}${param === 'quizTV' ? '&tv=1' : ''}`;
     }
   }
 

@@ -104,10 +104,16 @@
         this.lobby.roomCode = clean;
         this.lobby.isHost = false;
         this.lobby.vsAI = false;
-        this.net.broadcast({
+        const helloPayload = {
           type: 'JOIN_HELLO',
           player: { id: this.localId, name: this.lobby.myName, token: this.lobby.myToken, isHost: false }
-        });
+        };
+        this.net.broadcast(helloPayload);
+        setTimeout(() => {
+          if (!this.lobby.isHost && this.lobby.roomCode === clean && this.lobby.players.length === 0) {
+            this.net.broadcast(helloPayload);
+          }
+        }, 900);
         this.render();
       } catch (e) {
         this.lobby.error = e.message || 'Stanza non trovata';
