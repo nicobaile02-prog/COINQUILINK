@@ -928,12 +928,15 @@
 
         if (rawJoin) {
           const code = extractCode(rawJoin);
-          params.delete('joinHouse');
-          params.delete('invite');
-          const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
-          try { window.history.replaceState({}, '', cleanUrl); } catch (_) {}
-
           const { data, error } = await fetchHouseByCode(code);
+          // L'invito resta nell'indirizzo se la ricerca fallisce, così ricaricando si riprova
+          if (!error) {
+            params.delete('joinHouse');
+            params.delete('invite');
+            const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+            try { window.history.replaceState({}, '', cleanUrl); } catch (_) {}
+          }
+
           if (error) {
             showError('Errore Supabase: ' + error.message);
           } else if (data) {
