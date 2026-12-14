@@ -7,7 +7,10 @@
     { id: 'musica',      name: 'Musica & Pop',           emoji: '🎵', color: '#9333EA' },
     { id: 'scienza',     name: 'Scienza & Tech',         emoji: '🚀', color: '#0891B2' },
     { id: 'sport',       name: 'Sport',                  emoji: '⚽', color: '#16A34A' },
-    { id: 'coinquilini', name: 'Curiosità & Coinquilini', emoji: '🏠', color: '#EA580C' }
+    { id: 'coinquilini', name: 'Curiosità & Coinquilini', emoji: '🏠', color: '#EA580C' },
+    { id: 'videogiochi', name: 'Videogiochi',            emoji: '🎮', color: '#4F46E5' },
+    { id: 'anime',       name: 'Anime',                  emoji: '🍥', color: '#DB2777' },
+    { id: 'pokemon',     name: 'Pokémon',                emoji: '⚡', color: '#CA8A04' }
   ];
 
   const ROUND_MODES = [
@@ -39,7 +42,7 @@
   }
 
   // ============================================================================
-  // DATABASE: 120 DOMANDE IN ITALIANO (20 PER CIASCUNA DELLE 6 CATEGORIE)
+  // DATABASE: 204 DOMANDE IN ITALIANO (9 CATEGORIE)
   // ============================================================================
   const QUESTIONS = [
     // --- 1. CULTURA GENERALE (20) ---
@@ -172,7 +175,101 @@
     { id: 'cq17', cat: 'coinquilini', q: 'Qual è il vero significato dell’emoji "🫡" nelle chat di casa?', a: ['Ho già fatto il turno!', 'Ricevuto / agli ordini', 'Sto dormendo', 'Ho perso le chiavi'], ok: 1 },
     { id: 'cq18', cat: 'coinquilini', q: 'Quale caffè italiano si prepara con la classica moka sul fornello?', a: ['Caffè filtrato', 'Caffè della moka', 'Cold brew', 'Matcha'], ok: 1 },
     { id: 'cq19', cat: 'coinquilini', q: 'Qual è il metodo più equo per decidere chi butta la spazzatura stasera?', a: ['Sparire in camera', 'Chi arriva ultimo al Quiz!', 'Guardare il soffitto', 'Rimandare a lunedì'], ok: 1 },
-    { id: 'cq20', cat: 'coinquilini', q: 'Quanti minuti dura in media un "5 minuti e libero il bagno" tra coinquilini?', a: ['5 minuti esatti', 'Almeno 20 minuti', '30 secondi', '2 minuti'], ok: 1 }
+    { id: 'cq20', cat: 'coinquilini', q: 'Quanti minuti dura in media un "5 minuti e libero il bagno" tra coinquilini?', a: ['5 minuti esatti', 'Almeno 20 minuti', '30 secondi', '2 minuti'], ok: 1 },
+
+    // --- 7. VIDEOGIOCHI: GTA 6 + TITOLI RECENTI (24) ---
+    { id: 'g601', cat: 'videogiochi', q: 'In quale stato immaginario è ambientato GTA 6?', a: ['San Andreas', 'Leonida', 'North Yankton', 'Liberty State'], ok: 1 },
+    { id: 'g602', cat: 'videogiochi', q: 'Chi sono i due protagonisti di GTA 6?', a: ['Michael e Trevor', 'Niko e Roman', 'Jason e Lucia', 'Tommy e Lance'], ok: 2 },
+    { id: 'g603', cat: 'videogiochi', q: 'In “Pipework”, perché Jason va a casa di Mandy?', a: ['Per riscuotere l’affitto', 'Per consegnare una pizza', 'Per rubarle l’auto', 'Per una festa'], ok: 0 },
+    { id: 'g604', cat: 'videogiochi', q: 'Cosa deve riparare Jason a casa di Mandy?', a: ['La TV', 'Il condizionatore', 'Il tetto', 'Il lavandino della cucina'], ok: 3 },
+    { id: 'g605', cat: 'videogiochi', q: 'Dove si trova lo sturalavandini di Mandy?', a: ['In garage', 'In bagno', 'In giardino', 'Sotto il letto'], ok: 1 },
+    { id: 'g606', cat: 'videogiochi', q: 'Chi manda Jason a riscuotere da Mandy?', a: ['Shirley', 'Chase', 'Brian', 'Bert'], ok: 2 },
+    { id: 'g607', cat: 'videogiochi', q: 'Chi chiede a Jason di rubare lo scooter?', a: ['Shirley', 'Mandy', 'Peggy', 'Lucia'], ok: 0 },
+    { id: 'g608', cat: 'videogiochi', q: 'A chi appartiene lo scooter da rubare?', a: ['A Shirley', 'A Mandy', 'A Brian', 'A Peggy'], ok: 3 },
+    { id: 'g609', cat: 'videogiochi', q: 'Di che colore è lo scooter elettrico di Peggy?', a: ['Verde', 'Rosa', 'Giallo', 'Nero'], ok: 1 },
+    { id: 'g610', cat: 'videogiochi', q: 'Vicino a quale motel inizia l’easter egg degli UFO?', a: ['Sunset Motel', 'Palm Motel', 'Starlet Motel', 'Flamingo Motel'], ok: 2 },
+    { id: 'g611', cat: 'videogiochi', q: 'A che ora di gioco, circa, si può trovare l’UFO?', a: ['Alle 2 di notte', 'A mezzogiorno', 'Alle 6 del mattino', 'Alle 17'], ok: 0 },
+    { id: 'g612', cat: 'videogiochi', q: 'Cosa si ottiene salvando l’alieno?', a: ['Un’astronave guidabile', 'Soldi infiniti', 'Un costume da alieno', 'Più salute, resistenza e focus'], ok: 3 },
+    { id: 'g613', cat: 'videogiochi', q: 'Che costume indossa Chase, il furry da salvare?', a: ['Da orso', 'Da volpe', 'Da coniglio', 'Da lupo'], ok: 1 },
+    { id: 'g614', cat: 'videogiochi', q: 'Da chi è circondato Chase quando lo si incontra?', a: ['Dagli alligatori', 'Dai fan', 'Dalla polizia', 'Dai paparazzi'], ok: 2 },
+    { id: 'g615', cat: 'videogiochi', q: 'Come si chiama il gruppo di furry di Chase?', a: ['The Furverts', 'The Pawsome', 'Fox Squad', 'Tail Gang'], ok: 0 },
+    { id: 'g616', cat: 'videogiochi', q: 'Quale arma esclusiva può regalare Chase?', a: ['Furry AK', 'Fox Blaster', 'Paw Magnum', 'Furry DW-9'], ok: 3 },
+    { id: 'vg03', cat: 'videogiochi', q: 'Chi ha creato Minecraft?', a: ['Gabe Newell', 'Hideo Kojima', 'Markus “Notch” Persson', 'Shigeru Miyamoto'], ok: 2 },
+    { id: 'vg09', cat: 'videogiochi', q: 'In Minecraft, quale creatura esplode vicino al giocatore?', a: ['Creeper', 'Enderman', 'Scheletro', 'Zombie'], ok: 0 },
+    { id: 'vg11', cat: 'videogiochi', q: 'Kratos è il protagonista di quale serie?', a: ['Halo', 'Doom', 'God of War', 'Diablo'], ok: 2 },
+    { id: 'vg13', cat: 'videogiochi', q: 'Quanti giocatori partecipano a una classica Battle Royale di Fortnite?', a: ['100', '50', '64', '200'], ok: 0 },
+    { id: 'vg14', cat: 'videogiochi', q: 'Geralt di Rivia è il protagonista di quale saga?', a: ['Dark Souls', 'The Witcher', 'Skyrim', 'Dragon Age'], ok: 1 },
+    { id: 'vg16', cat: 'videogiochi', q: 'In Among Us, chi deve sabotare senza farsi scoprire?', a: ['Il Capitano', 'Il Medico', 'Il Meccanico', 'L’Impostore'], ok: 3 },
+    { id: 'vg18', cat: 'videogiochi', q: 'In The Last of Us, chi accompagna Ellie nel primo gioco?', a: ['Nathan', 'Joel', 'Arthur', 'Leon'], ok: 1 },
+    { id: 'vg20', cat: 'videogiochi', q: 'In Rocket League, a quale sport si gioca con le auto?', a: ['Basket', 'Hockey su prato', 'Tennis', 'Calcio'], ok: 3 },
+
+    // --- 8. ANIME (20) ---
+    { id: 'an01', cat: 'anime', q: 'A quale razza appartiene Goku?', a: ['Namecciani', 'Saiyan', 'Androidi', 'Majin'], ok: 1 },
+    { id: 'an02', cat: 'anime', q: 'Come si chiama il villaggio di Naruto?', a: ['Villaggio della Sabbia', 'Villaggio della Nebbia', 'Villaggio della Foglia', 'Villaggio della Nuvola'], ok: 2 },
+    { id: 'an03', cat: 'anime', q: 'Chi è il protagonista di One Piece?', a: ['Zoro', 'Sanji', 'Ace', 'Monkey D. Rufy'], ok: 3 },
+    { id: 'an04', cat: 'anime', q: 'Quale studio ha realizzato “La città incantata”?', a: ['Studio Ghibli', 'Toei Animation', 'Madhouse', 'MAPPA'], ok: 0 },
+    { id: 'an05', cat: 'anime', q: 'In Death Note, chi trova il quaderno all’inizio della storia?', a: ['L', 'Light Yagami', 'Near', 'Mello'], ok: 1 },
+    { id: 'an06', cat: 'anime', q: 'Chi è il protagonista di “L’attacco dei giganti”?', a: ['Levi Ackerman', 'Armin Arlert', 'Eren Jaeger', 'Reiner Braun'], ok: 2 },
+    { id: 'an07', cat: 'anime', q: 'Come si chiama il protagonista di Demon Slayer?', a: ['Zenitsu', 'Inosuke', 'Giyu', 'Tanjiro Kamado'], ok: 3 },
+    { id: 'an08', cat: 'anime', q: 'Chi è il protagonista di My Hero Academia?', a: ['Izuku Midoriya', 'Katsuki Bakugo', 'Shoto Todoroki', 'All Might'], ok: 0 },
+    { id: 'an09', cat: 'anime', q: 'Chi è l’autore di Dragon Ball?', a: ['Masashi Kishimoto', 'Akira Toriyama', 'Tite Kubo', 'Go Nagai'], ok: 1 },
+    { id: 'an10', cat: 'anime', q: 'Chi è l’autore di One Piece?', a: ['Hirohiko Araki', 'Yoshihiro Togashi', 'Eiichiro Oda', 'Naoko Takeuchi'], ok: 2 },
+    { id: 'an11', cat: 'anime', q: 'Qual è il nome giapponese della protagonista di Sailor Moon?', a: ['Rei Hino', 'Ami Mizuno', 'Minako Aino', 'Usagi Tsukino'], ok: 3 },
+    { id: 'an12', cat: 'anime', q: 'Qual è la vera identità di Detective Conan?', a: ['Shinichi Kudo', 'Kogoro Mori', 'Heiji Hattori', 'Kaito Kuroba'], ok: 0 },
+    { id: 'an13', cat: 'anime', q: 'Come si chiamano di cognome i due fratelli di Fullmetal Alchemist?', a: ['Mustang', 'Elric', 'Rockbell', 'Hughes'], ok: 1 },
+    { id: 'an14', cat: 'anime', q: 'Chi è il protagonista di Jujutsu Kaisen?', a: ['Satoru Gojo', 'Megumi Fushiguro', 'Yuji Itadori', 'Sukuna'], ok: 2 },
+    { id: 'an15', cat: 'anime', q: 'Quale creatura è sigillata dentro Naruto?', a: ['Il Toro a Otto Code', 'Il Tasso a Una Coda', 'Il Drago d’Oro', 'La Volpe a Nove Code'], ok: 3 },
+    { id: 'an16', cat: 'anime', q: 'Di quale sport parla Slam Dunk?', a: ['Basket', 'Calcio', 'Pallavolo', 'Baseball'], ok: 0 },
+    { id: 'an17', cat: 'anime', q: 'Qual è il titolo originale di “Holly e Benji”?', a: ['Inazuma Eleven', 'Captain Tsubasa', 'Blue Lock', 'Touch'], ok: 1 },
+    { id: 'an18', cat: 'anime', q: 'Quante sono le Sfere del Drago sulla Terra?', a: ['5', '9', '7', '12'], ok: 2 },
+    { id: 'an19', cat: 'anime', q: 'Chi ha diretto “Il mio vicino Totoro”?', a: ['Isao Takahata', 'Makoto Shinkai', 'Satoshi Kon', 'Hayao Miyazaki'], ok: 3 },
+    { id: 'an20', cat: 'anime', q: 'Di quale sport parla Haikyu!!?', a: ['Pallavolo', 'Tennis', 'Nuoto', 'Ciclismo'], ok: 0 },
+
+    // --- ANIME: ONE PIECE ---
+    { id: 'op01', cat: 'anime', q: 'In One Piece, quale frutto ha mangiato Rufy?', a: ['Mera Mera', 'Gom Gom', 'Ope Ope', 'Hana Hana'], ok: 1 },
+    { id: 'op02', cat: 'anime', q: 'Chi è lo spadaccino della ciurma di Cappello di Paglia?', a: ['Sanji', 'Franky', 'Roronoa Zoro', 'Brook'], ok: 2 },
+    { id: 'op03', cat: 'anime', q: 'Chi è il cuoco della ciurma di Cappello di Paglia?', a: ['Sanji', 'Usopp', 'Jinbe', 'Chopper'], ok: 0 },
+    { id: 'op04', cat: 'anime', q: 'Chi è la navigatrice della ciurma di Cappello di Paglia?', a: ['Nico Robin', 'Boa Hancock', 'Vivi', 'Nami'], ok: 3 },
+    { id: 'op05', cat: 'anime', q: 'Come si chiama la prima nave della ciurma di Rufy?', a: ['Thousand Sunny', 'Going Merry', 'Moby Dick', 'Red Force'], ok: 1 },
+    { id: 'op06', cat: 'anime', q: 'Chi ha affidato a Rufy il cappello di paglia?', a: ['Barbabianca', 'Garp', 'Shanks', 'Rayleigh'], ok: 2 },
+    { id: 'op07', cat: 'anime', q: 'Che animale è Chopper, il medico della ciurma?', a: ['Orso', 'Procione', 'Cane', 'Renna'], ok: 3 },
+    { id: 'op08', cat: 'anime', q: 'Come si chiama il Re dei Pirati giustiziato all’inizio della storia?', a: ['Gol D. Roger', 'Marshall D. Teach', 'Edward Newgate', 'Monkey D. Dragon'], ok: 0 },
+    { id: 'op09', cat: 'anime', q: 'Quale fratello di Rufy usa il potere del fuoco?', a: ['Sabo', 'Portgas D. Ace', 'Smoker', 'Law'], ok: 1 },
+    { id: 'op10', cat: 'anime', q: 'Chi è il cecchino della ciurma di Cappello di Paglia?', a: ['Franky', 'Brook', 'Usopp', 'Jinbe'], ok: 2 },
+
+    // --- ANIME: JOJO ---
+    { id: 'jj01', cat: 'anime', q: 'Chi è l’autore di Le bizzarre avventure di JoJo?', a: ['Eiichiro Oda', 'Tetsuo Hara', 'Kentaro Miura', 'Hirohiko Araki'], ok: 3 },
+    { id: 'jj02', cat: 'anime', q: 'Chi è il protagonista di Phantom Blood, la prima serie di JoJo?', a: ['Jonathan Joestar', 'Joseph Joestar', 'Jotaro Kujo', 'Will Zeppeli'], ok: 0 },
+    { id: 'jj03', cat: 'anime', q: 'Chi è il grande antagonista della famiglia Joestar?', a: ['Kars', 'Dio Brando', 'Diavolo', 'Enrico Pucci'], ok: 1 },
+    { id: 'jj04', cat: 'anime', q: 'Come si chiama lo Stand di Jotaro Kujo?', a: ['The World', 'Crazy Diamond', 'Star Platinum', 'Gold Experience'], ok: 2 },
+    { id: 'jj05', cat: 'anime', q: 'Come si chiama lo Stand di Dio in Stardust Crusaders?', a: ['Killer Queen', 'King Crimson', 'Silver Chariot', 'The World'], ok: 3 },
+    { id: 'jj06', cat: 'anime', q: 'Chi è il protagonista di Battle Tendency?', a: ['Joseph Joestar', 'Caesar Zeppeli', 'Josuke Higashikata', 'Jonathan Joestar'], ok: 0 },
+    { id: 'jj07', cat: 'anime', q: 'Chi è il protagonista di Diamond is Unbreakable?', a: ['Okuyasu Nijimura', 'Josuke Higashikata', 'Koichi Hirose', 'Rohan Kishibe'], ok: 1 },
+    { id: 'jj08', cat: 'anime', q: 'Chi è il protagonista di Vento Aureo?', a: ['Bruno Bucciarati', 'Guido Mista', 'Giorno Giovanna', 'Narancia Ghirga'], ok: 2 },
+    { id: 'jj09', cat: 'anime', q: 'In quale Paese è ambientato Vento Aureo?', a: ['Giappone', 'Egitto', 'Stati Uniti', 'Italia'], ok: 3 },
+    { id: 'jj10', cat: 'anime', q: 'Chi è la protagonista di Stone Ocean?', a: ['Jolyne Cujoh', 'Lisa Lisa', 'Trish Una', 'Ermes Costello'], ok: 0 },
+
+    // --- 9. POKÉMON (20) ---
+    { id: 'pk01', cat: 'pokemon', q: 'Qual è lo starter di tipo Erba a Kanto?', a: ['Chikorita', 'Bulbasaur', 'Oddish', 'Treecko'], ok: 1 },
+    { id: 'pk02', cat: 'pokemon', q: 'Qual è lo starter di tipo Fuoco a Kanto?', a: ['Vulpix', 'Cyndaquil', 'Charmander', 'Torchic'], ok: 2 },
+    { id: 'pk03', cat: 'pokemon', q: 'Qual è lo starter di tipo Acqua a Kanto?', a: ['Psyduck', 'Totodile', 'Poliwag', 'Squirtle'], ok: 3 },
+    { id: 'pk04', cat: 'pokemon', q: 'Di che tipo è Pikachu?', a: ['Elettro', 'Fuoco', 'Normale', 'Psico'], ok: 0 },
+    { id: 'pk05', cat: 'pokemon', q: 'In cosa si evolve Magikarp?', a: ['Seaking', 'Gyarados', 'Lapras', 'Dragonair'], ok: 1 },
+    { id: 'pk06', cat: 'pokemon', q: 'Qual è l’ultima evoluzione di Charmander?', a: ['Charmeleon', 'Dragonite', 'Charizard', 'Arcanine'], ok: 2 },
+    { id: 'pk07', cat: 'pokemon', q: 'In cosa si evolve Eevee con la Pietraidrica?', a: ['Jolteon', 'Flareon', 'Espeon', 'Vaporeon'], ok: 3 },
+    { id: 'pk08', cat: 'pokemon', q: 'In cosa si evolve Haunter?', a: ['Gengar', 'Gastly', 'Alakazam', 'Banette'], ok: 0 },
+    { id: 'pk09', cat: 'pokemon', q: 'Quanti erano i Pokémon della prima generazione?', a: ['100', '151', '200', '251'], ok: 1 },
+    { id: 'pk10', cat: 'pokemon', q: 'Come si chiama il professore di Kanto?', a: ['Professor Elm', 'Professor Birch', 'Professor Oak', 'Professoressa Aralia'], ok: 2 },
+    { id: 'pk11', cat: 'pokemon', q: 'Da quale città parte Ash nella serie animata?', a: ['Azzurropoli', 'Smeraldopoli', 'Celestopoli', 'Biancavilla'], ok: 3 },
+    { id: 'pk12', cat: 'pokemon', q: 'Per quale squadra lavorano Jessie e James?', a: ['Team Rocket', 'Team Magma', 'Team Idro', 'Team Galassia'], ok: 0 },
+    { id: 'pk13', cat: 'pokemon', q: 'Quale Pokémon leggendario è stato creato in laboratorio a partire da Mew?', a: ['Lugia', 'Mewtwo', 'Deoxys', 'Rayquaza'], ok: 1 },
+    { id: 'pk14', cat: 'pokemon', q: 'Quale Pokémon blocca la strada dormendo nei primi giochi?', a: ['Slowpoke', 'Munchlax', 'Snorlax', 'Geodude'], ok: 2 },
+    { id: 'pk15', cat: 'pokemon', q: 'Quale Poké Ball cattura sempre il Pokémon?', a: ['Ultra Ball', 'Mega Ball', 'Premier Ball', 'Master Ball'], ok: 3 },
+    { id: 'pk16', cat: 'pokemon', q: 'Quale Pokémon può trasformarsi copiando l’avversario?', a: ['Ditto', 'Mimikyu', 'Porygon', 'Zorua'], ok: 0 },
+    { id: 'pk17', cat: 'pokemon', q: 'Quale Pokémon fa addormentare gli altri cantando?', a: ['Clefairy', 'Jigglypuff', 'Chansey', 'Togepi'], ok: 1 },
+    { id: 'pk18', cat: 'pokemon', q: 'Quale tipo è superefficace contro l’Acqua?', a: ['Fuoco', 'Terra', 'Elettro', 'Ghiaccio'], ok: 2 },
+    { id: 'pk19', cat: 'pokemon', q: 'Quale Pokémon del Team Rocket parla la lingua umana nella serie?', a: ['Ekans', 'Koffing', 'Wobbuffet', 'Meowth'], ok: 3 },
+    { id: 'pk20', cat: 'pokemon', q: 'In quale tipo è specializzato Brock, il primo capopalestra di Kanto?', a: ['Acqua', 'Roccia', 'Erba', 'Elettro'], ok: 1 }
   ];
 
   QZ.CATEGORIES = CATEGORIES;
