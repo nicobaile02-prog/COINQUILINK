@@ -76,9 +76,9 @@
       envScene.add(m);
     };
 
-    addPanel(0xfffbeb, 2.8,  10, 14,  10, 12, 12);
-    addPanel(0xe0f2fe, 1.9, -12,  9,  -8, 14, 10);
-    addPanel(0xffffff, 2.0,   0, 16, -10, 16,  8);
+    addPanel(0xfffbeb, 1.26,  10, 14,  10, 12, 12);
+    addPanel(0xe0f2fe, 0.85, -12,  9,  -8, 14, 10);
+    addPanel(0xffffff, 0.9,   0, 16, -10, 16,  8);
     addPanel(0x86efac, 0.9,   0, -8,   0, 24, 24);
 
     const rt = pmrem.fromScene(envScene, 0.04);
@@ -263,7 +263,7 @@
     });
     const big = new THREE.Group();
     [...token.pivot.children].forEach(c => big.add(c));
-    big.scale.setScalar(1.15);
+    big.scale.setScalar(1.35);
     token.pivot.add(big);
     return token;
   }
@@ -913,7 +913,6 @@
       deepSky
     );
     lid.rotation.z = Math.PI / 2;
-    lid.rotation.x = Math.PI / 2;
     lid.position.y = 0.64;
     lid.castShadow = true;
     g.add(lid);
@@ -929,7 +928,6 @@
         goldMat
       );
       lidStrap.rotation.z = Math.PI / 2;
-      lidStrap.rotation.x = Math.PI / 2;
       lidStrap.position.set(bx, 0.64, 0);
       g.add(lidStrap);
     });
@@ -962,15 +960,93 @@
 
   function decoratePark(THREE, g) {
     const k = createKit(THREE, g), y = BOARD_TOP_Y;
-    [[-2.9, -1.15, 0xe9a27a, 0xc2503f], [2.9, 1.15, 0xfef3c7, 0x0d9488], [1.35, -2.15, 0xdbeafe, 0x2563eb], [-1.35, 2.15, 0xf8fafc, 0xd97706]].forEach(([x, z, wall, roof]) => {
-      k.box(0xf1f5f9, x, y + 0.04, z, 0.8, 0.08, 0.7); k.box(wall, x, y + 0.38, z, 0.66, 0.6, 0.56); k.box(roof, x, y + 0.74, z, 0.76, 0.12, 0.66); k.box(roof, x, y + 0.85, z, 0.4, 0.1, 0.36);
-      [-0.18, 0.18].forEach(o => [0.3, 0.54].forEach(h => k.box(0x3b82c4, x + o, y + h, z + 0.29, 0.14, 0.15, 0.02)));
+    [[2.95, -0.55, 0], [-2.9, -1.3, 1], [-1.35, 2.3, 2], [2.9, 1.3, 3], [1.35, -2.25, 2]].forEach(([x, z, kind]) => {
+      const house = createLandmark(THREE, kind);
+      house.position.set(x, y, z); house.rotation.y = Math.PI / 4; house.scale.setScalar(0.95); g.add(house);
     });
     [-1, 1].forEach(s => {
       k.box(0x3f9142, s * 1.7, y + 0.09, 3.45, 0.9, 0.18, 0.18); k.box(0x3f9142, s * 1.7, y + 0.09, -3.45, 0.9, 0.18, 0.18);
       k.box(0x9a6434, s * 1.55, y + 0.12, s * 0.6, 0.18, 0.05, 0.55); k.box(0x9a6434, s * 1.66, y + 0.23, s * 0.6, 0.04, 0.17, 0.55);
       [[2.2, 0.5], [2.45, 0.75], [0.7, 2.1], [0.45, 3.55]].forEach(([x, z], i) => k.ball(i % 2 ? 0xffffff : 0xfde047, s * x, y + 0.05, -s * z, 0.06, 0.05, 0.06));
     });
+  }
+
+  // Fontana a due vasche con getti, schizzi e onde animate
+  function createFountain(THREE) {
+    const g = new THREE.Group(), k = proKit(THREE, g);
+    g.name = 'fontana';
+    const stone = k.mat(0xe9e2d0, 0.6, 0.2);
+    const lathe = (pts, m, y) => k.add(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 48), m, 0, y, 0);
+    lathe([[0, 0], [0.66, 0], [0.7, 0.05], [0.64, 0.08], [0.66, 0.2], [0.7, 0.23], [0.66, 0.26], [0.57, 0.24], [0.55, 0.09], [0, 0.09]], stone, 0);
+    lathe([[0, 0], [0.13, 0], [0.09, 0.08], [0.07, 0.24], [0.11, 0.3], [0.27, 0.36], [0.3, 0.41], [0.26, 0.42], [0.21, 0.38], [0, 0.37]], stone, 0.09);
+    lathe([[0, 0], [0.05, 0], [0.04, 0.14], [0.08, 0.18], [0, 0.22]], stone, 0.46);
+    const water = new THREE.MeshPhysicalMaterial({ color: 0x35b9e9, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.86 });
+    const disc = (r, y) => k.add(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), water, 0, y, 0);
+    disc(0.56, 0.2); disc(0.23, 0.485);
+    const foam = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.85, depthWrite: false });
+    const rings = [0, 1, 2].map(() => {
+      const r = k.add(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), foam.clone(), 0, 0.203, 0);
+      r.castShadow = false; return r;
+    });
+    const count = 150, drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.016, 8, 6), foam, count), d = new THREE.Object3D();
+    drops.frustumCulled = false; g.add(drops);
+    g.userData.update = (t) => {
+      for (let i = 0; i < count; i++) {
+        const u = (t * 0.9 + (i * 0.618) % 1) % 1, top = i < 50;
+        const a = top ? i * 2.4 : (i % 10) * Math.PI / 5 + (i % 3) * 0.04;
+        // getto centrale verso l'alto, poi dieci archi che ricadono nella vasca grande
+        const r = top ? 0.02 + u * 0.18 : 0.27 + u * 0.22;
+        const y = top ? 0.68 + 1.5 * u * (1 - u) - 0.19 * u : 0.5 + 0.62 * u * (1 - u) - 0.3 * u;
+        d.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+        d.scale.set(1, 1.5 - u * 0.5, 1); d.updateMatrix(); drops.setMatrixAt(i, d.matrix);
+      }
+      drops.instanceMatrix.needsUpdate = true;
+      rings.forEach((ring, i) => { const u = (t * 0.55 + i / 3) % 1; ring.scale.setScalar(0.32 + u * 0.22); ring.material.opacity = 0.7 * (1 - u); });
+    };
+    g.userData.update(0);
+    return g;
+  }
+
+  // Monumenti del parco (disegni originali)
+  function createLandmark(THREE, kind) {
+    const g = new THREE.Group(), k = proKit(THREE, g);
+    const marble = k.mat(0xf1e9d8, 0.5, 0.4), glass = k.mat(0x4aa8dc, 0.06, 1), wood = k.mat(0x7a4a2e), gold = k.mat(0xf2c230, 0.2, 1);
+    const roof = k.mat([0x3f8f86, 0xc25a3d, 0x4f74b3, 0xb8433a][kind], 0.3, 0.9);
+    const cyl = (r1, r2, h, m, x, y, z, s = 32) => k.add(new THREE.CylinderGeometry(r1, r2, h, s), m, x, y, z);
+    const windows = (xs, ys, z) => xs.forEach(x => ys.forEach(y => { k.box(0.12, 0.15, 0.02, marble, x, y, z, 0.006); k.box(0.085, 0.115, 0.02, glass, x, y, z + 0.009, 0.006); }));
+    [0, 1, 2].forEach(i => k.box(1.02 - i * 0.07, 0.035, 0.82 - i * 0.07, marble, 0, 0.018 + i * 0.035, 0, 0.008));
+    if (kind === 0 || kind === 2) {
+      // banca con cupola / teatro con frontone
+      k.box(0.74, 0.46, 0.46, marble, 0, 0.33, -0.08, 0.02);
+      [-0.3, -0.1, 0.1, 0.3].forEach(x => { cyl(0.032, 0.04, 0.4, marble, x, 0.31, 0.25); k.box(0.1, 0.035, 0.1, marble, x, 0.52, 0.25, 0.006); });
+      k.box(0.84, 0.07, 0.68, marble, 0, 0.57, 0.01, 0.012);
+      k.box(0.14, 0.24, 0.02, wood, 0, 0.23, 0.155, 0.006);
+      windows([-0.22, 0.22], [0.3], 0.155);
+      if (kind === 0) {
+        cyl(0.23, 0.25, 0.12, marble, 0, 0.66, -0.06);
+        k.add(new THREE.SphereGeometry(0.23, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), roof, 0, 0.72, -0.06);
+        cyl(0.035, 0.05, 0.09, gold, 0, 0.98, -0.06);
+      } else k.gable(0.86, 0.24, 0.66, roof, 0.605);
+    } else if (kind === 1) {
+      // municipio con torre dell'orologio
+      k.box(0.78, 0.4, 0.5, marble, 0, 0.3, 0, 0.02);
+      k.gable(0.86, 0.2, 0.56, roof, 0.5);
+      k.box(0.24, 0.6, 0.24, marble, 0, 0.66, 0.1, 0.02);
+      k.add(new THREE.ConeGeometry(0.21, 0.28, 4).rotateY(Math.PI / 4), roof, 0, 1.1, 0.1);
+      cyl(0.075, 0.075, 0.02, gold, 0, 0.83, 0.228).rotation.x = Math.PI / 2;
+      cyl(0.058, 0.058, 0.022, marble, 0, 0.83, 0.232).rotation.x = Math.PI / 2;
+      k.box(0.008, 0.045, 0.008, wood, 0, 0.848, 0.248, 0.001); k.box(0.034, 0.008, 0.008, wood, 0.014, 0.83, 0.248, 0.001);
+      k.box(0.13, 0.22, 0.02, wood, 0, 0.21, 0.256, 0.006);
+      windows([-0.27, -0.15, 0.15, 0.27], [0.22, 0.4], 0.252);
+    } else {
+      // serra di vetro con volta
+      k.box(0.8, 0.26, 0.5, marble, 0, 0.23, 0, 0.02);
+      k.add(new THREE.CylinderGeometry(0.25, 0.25, 0.76, 32, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), glass, 0, 0.36, 0);
+      [-0.38, -0.19, 0, 0.19, 0.38].forEach(x => k.add(new THREE.TorusGeometry(0.252, 0.014, 8, 32, Math.PI).rotateY(Math.PI / 2), marble, x, 0.36, 0));
+      windows([-0.28, -0.14, 0.14, 0.28], [0.23], 0.252);
+      k.box(0.14, 0.2, 0.02, wood, 0, 0.2, 0.256, 0.006);
+    }
+    return g;
   }
 
   function createCentralParkDiorama(THREE) {
@@ -989,41 +1065,12 @@
     g.add(chance);
 
     // Fontana 3D sul lato sinistro del parco
-    const fountain = new THREE.Group();
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
-    const waterMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.2 });
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.56, 0.16, 18), stoneMat);
-    basin.position.y = 0.08;
-    fountain.add(basin);
-    const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.17, 18), waterMat);
-    pool.position.y = 0.09;
-    fountain.add(pool);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.45, 12), stoneMat);
-    spire.position.y = 0.28;
-    fountain.add(spire);
-    const jet = new THREE.Mesh(new THREE.SphereGeometry(0.14, 32, 24), waterMat);
-    jet.position.y = 0.52;
-    fountain.add(jet);
+    const fountain = createFountain(THREE);
     fountain.position.set(-2.95, BOARD_TOP_Y, 0.45);
     g.add(fountain);
 
     // Mini edificio classico sul lato destro del parco
-    const miniBank = new THREE.Group();
-    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
-    const roofBMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35 });
-    const bBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 0.90), marbleMat);
-    bBase.position.y = 0.06;
-    miniBank.add(bBase);
-    const bBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 0.72), marbleMat);
-    bBody.position.y = 0.42;
-    bBody.castShadow = true;
-    miniBank.add(bBody);
-    const bRoof = new THREE.Mesh(new THREE.ConeGeometry(0.76, 0.32, 4), roofBMat);
-    bRoof.rotation.y = Math.PI / 4;
-    bRoof.position.y = 0.88;
-    miniBank.add(bRoof);
-    miniBank.position.set(2.95, BOARD_TOP_Y, -0.45);
-    g.add(miniBank);
+
 
     // Alberelli e cespugli decorativi nel parco
     const treeCoords = [
@@ -1494,19 +1541,20 @@
 
       this.scene = new THREE.Scene();
       this.scene.background = new THREE.Color('#BAE6FD');
-      this.scene.fog = new THREE.Fog('#BAE6FD', 26, 52);
+      this.scene.fog = new THREE.Fog('#BAE6FD', 42, 80);
 
       const w = this.container.clientWidth || window.innerWidth;
       const h = this.container.clientHeight || window.innerHeight;
 
-      this.camera = new THREE.PerspectiveCamera(42, w / h, 0.2, 100);
+      this.camera = new THREE.PerspectiveCamera(42, w / h, 0.6, 110);
       this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.setSize(w, h);
+      if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
       if ('outputEncoding' in this.renderer && THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
       if ('toneMapping' in this.renderer && THREE.ACESFilmicToneMapping) {
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.08;
+        this.renderer.toneMappingExposure = 0.7;
       }
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1552,9 +1600,9 @@
 
     setupLights() {
       const THREE = this.THREE;
-      this.scene.add(new THREE.HemisphereLight(0xffffff, 0x86efac, 0.88));
+      this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6f9a62, 0.3));
 
-      const sun = new THREE.DirectionalLight(0xfffbeb, 1.15);
+      const sun = new THREE.DirectionalLight(0xfff1d6, 0.95);
       sun.position.set(11, 18, 10);
       sun.castShadow = true;
       sun.shadow.mapSize.set(2048, 2048);
@@ -1568,7 +1616,7 @@
       sun.shadow.bias = -0.0008;
       this.scene.add(sun);
 
-      const fill = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+      const fill = new THREE.DirectionalLight(0xe0f2fe, 0.18);
       fill.position.set(-10, 9, -8);
       this.scene.add(fill);
     }
@@ -2093,6 +2141,14 @@
     }
 
     tick(now) {
+      this._fountain = this._fountain || this.scene.getObjectByName('fontana');
+      this._fountain?.userData.update(now / 1000);
+      // Da ferme, le pedine si girano verso chi guarda
+      this.tokens?.forEach((entry, id) => {
+        if (this.tokenAnims.some(t => t.playerId === id)) return;
+        entry.pivot.rotation.y += shortestAngleDelta(entry.pivot.rotation.y, this.cam.theta) * 0.12;
+        entry.heading = entry.pivot.rotation.y;
+      });
       if (this.destroyed) return;
       this._raf = requestAnimationFrame(this._loop);
       const dt = Math.min(0.05, (now - this.lastTime) / 1000);
